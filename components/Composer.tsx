@@ -134,7 +134,7 @@ export function Composer({ onSend, onStop, busy, bottomInset = 0, draftText, blu
       if (source === "camera") {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert("权限不足", "需要相机权限才能拍照");
+          Alert.alert(t("permissionDenied"), t("cameraPermissionHint"));
           return;
         }
         result = await ImagePicker.launchCameraAsync({
@@ -144,7 +144,7 @@ export function Composer({ onSend, onStop, busy, bottomInset = 0, draftText, blu
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert("权限不足", "需要相册权限才能选择图片");
+          Alert.alert(t("permissionDenied"), t("galleryPermissionHint"));
           return;
         }
         result = await ImagePicker.launchImageLibraryAsync({
@@ -279,7 +279,7 @@ export function Composer({ onSend, onStop, busy, bottomInset = 0, draftText, blu
             />
           </View>
 
-          <View style={{ flexDirection: "row", alignItems: "center", gap: s(6) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: s(6), flexShrink: 0 }}>
             {/* 附件按钮：点击切换展开/收起 */}
             <TouchableOpacity
               onPress={handleAttach}
@@ -378,8 +378,8 @@ export function Composer({ onSend, onStop, busy, bottomInset = 0, draftText, blu
             },
           ]}
         >
-          <AttachOption icon="camera-outline" label="拍照" onPress={() => handleAttachAction("camera")} theme={theme} mode={mode} scale={scale} />
-          <AttachOption icon="image-outline" label="相册" onPress={() => handleAttachAction("library")} theme={theme} mode={mode} scale={scale} />
+          <AttachOption icon="camera-outline" label={t("camera")} onPress={() => handleAttachAction("camera")} theme={theme} mode={mode} scale={scale} />
+          <AttachOption icon="image-outline" label={t("gallery")} onPress={() => handleAttachAction("library")} theme={theme} mode={mode} scale={scale} />
         </Animated.View>
       )}
     </View>
@@ -411,6 +411,9 @@ function Pill({
       style={{
         flexDirection: "row",
         alignItems: "center",
+        // 可收缩：日语等长文案下宁可截断，也不能压到右侧操作按钮上
+        flexShrink: 1,
+        minWidth: 0,
         paddingHorizontal: s(14),
         paddingVertical: s(8),
         borderRadius: s(20),
@@ -434,6 +437,7 @@ function Pill({
         style={{
           fontSize: s(14),
           fontWeight: "500",
+          flexShrink: 1,
           color: active ? theme.brand : (mode === "dark" ? "#e8e8e8" : "#1a1a1a"),
         }}
         numberOfLines={1}

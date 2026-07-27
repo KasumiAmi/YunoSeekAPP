@@ -2,8 +2,8 @@
   "expo": {
     "name": "YunoSeek",
     "slug": "yunoseek",
-    "version": "1.0.4_0725",
-    "runtimeVersion": "1.0.4",
+    "version": "1.0.5_0727",
+    "runtimeVersion": "1.0.5",
     "updates": {
       "url": "https://yunoseek.ownbangdream.asia/api/ota/manifest",
       "enabled": true,
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "asia.ownbangdream.yunoseek",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/adaptive-icon.png",

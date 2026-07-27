@@ -22,8 +22,8 @@ import * as Updates from "expo-updates";
 import Constants from "expo-constants";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
-import { t, setLocale } from "../lib/i18n";
-import { profiles } from "../lib/profiles";
+import { t, LOCALES, LOCALE_LABELS } from "../lib/i18n";
+import { profiles, profileDisplayName } from "../lib/profiles";
 import { connectionPing, providerModels, type ConnectionPingResult } from "../lib/api";
 import { checkAppVersion } from "../lib/update-check";
 import { useApkDownload } from "../lib/use-apk-download";
@@ -74,31 +74,33 @@ export default function SettingsScreen() {
   // 调用服务端代理 /api/provider/models，由服务端处理协议差异
   const handleFetchModels = async () => {
     if (!customProvider.baseUrl || !customProvider.apiKey) {
-      Alert.alert("提示", "请先填写 Base URL 和 API Key");
+      Alert.alert(t("tip"), t("fillBaseUrlAndKey"));
       return;
     }
     setFetchingModels(true);
     try {
       const models = await providerModels(customProvider);
       if (models.length === 0) {
-        Alert.alert("提示", "未获取到可用模型，请检查 Base URL 和 API Key 是否正确");
+        Alert.alert(t("tip"), t("noModelsFound"));
         return;
       }
       Alert.alert(
-        "可用模型",
-        `共 ${models.length} 个模型：\n${models.slice(0, 20).join("\n")}${models.length > 20 ? `\n... 等 ${models.length} 个` : ""}`,
+        t("availableModels"),
+        `${t("modelsCount", { n: models.length })}\n${models.slice(0, 20).join("\n")}${
+          models.length > 20 ? `\n${t("modelsMore", { n: models.length })}` : ""
+        }`,
         models.length > 0
           ? [
-              { text: "取消", style: "cancel" },
+              { text: t("cancel"), style: "cancel" },
               ...models.slice(0, 5).map((m) => ({
-                text: `使用: ${m.length > 18 ? m.slice(0, 15) + "..." : m}`,
+                text: t("useModel", { m: m.length > 18 ? m.slice(0, 15) + "..." : m }),
                 onPress: () => setCustomProvider({ model: m }),
               })),
             ]
-          : [{ text: "好的" }]
+          : [{ text: t("ok") }]
       );
     } catch (err: any) {
-      Alert.alert("获取失败", err?.message || "请稍后重试");
+      Alert.alert(t("fetchFailed"), err?.message || t("tryAgainLater"));
     } finally {
       setFetchingModels(false);
     }
@@ -138,11 +140,11 @@ export default function SettingsScreen() {
         // APK 优先（原生变更必须整包更新）：弹窗显示 changelog
         setUpdateDialog({
           variant: apkResult.forceUpdate ? "force" : "info",
-          title: apkResult.forceUpdate ? "必须更新" : "发现新版本",
-          message: apkResult.changelog || `新版本 ${apkResult.latestVersion} 可用`,
+          title: apkResult.forceUpdate ? t("mustUpdate") : t("newVersionFound"),
+          message: apkResult.changelog || t("newVersionMessage", { v: apkResult.latestVersion ?? "" }),
           latestVersion: apkResult.latestVersion,
-          confirmText: "立即下载",
-          cancelText: "稍后",
+          confirmText: t("downloadNow"),
+          cancelText: t("later"),
           onConfirm: () => {
             setUpdateDialog(null);
             download(apkResult.apkDownloadUrl!);
@@ -153,9 +155,9 @@ export default function SettingsScreen() {
         // OTA 已下载：弹窗按钮直接重启应用（原"知道了"仅关闭，与文案不符）
         setUpdateDialog({
           variant: "ready",
-          title: "更新已就绪",
-          message: "热更新已下载，点击下方按钮立即重启应用",
-          confirmText: "重启生效",
+          title: t("updateReady"),
+          message: t("otaReadyMessage"),
+          confirmText: t("restartToApply"),
           onConfirm: () => {
             setUpdateDialog(null);
             Updates.reloadAsync().catch(() => {});
@@ -164,20 +166,20 @@ export default function SettingsScreen() {
       } else {
         setUpdateDialog({
           variant: "latest",
-          title: "已是最新",
-          message: "当前已是最新版本",
-          confirmText: "好的",
+          title: t("upToDate"),
+          message: t("upToDateMessage"),
+          confirmText: t("ok"),
           onConfirm: () => setUpdateDialog(null),
         });
       }
     } catch (err: any) {
       setUpdateDialog({
         variant: "error",
-        title: "检查失败",
-        message: err?.message || "请稍后重试",
-        confirmText: "关闭",
+        title: t("checkFailed"),
+        message: err?.message || t("tryAgainLater"),
+        confirmText: t("close"),
         onConfirm: () => setUpdateDialog(null),
-        retryText: "重试",
+        retryText: t("retry"),
         onRetry: () => {
           setUpdateDialog(null);
           handleCheckUpdate();
@@ -193,14 +195,14 @@ export default function SettingsScreen() {
     if (!downloadError) return;
     setUpdateDialog({
       variant: "error",
-      title: "下载失败",
+      title: t("downloadFailed"),
       message: downloadError,
-      confirmText: "关闭",
+      confirmText: t("close"),
       onConfirm: () => {
         clearDownloadError();
         setUpdateDialog(null);
       },
-      retryText: "重试",
+      retryText: t("retry"),
       onRetry: () => {
         const url = lastDownloadUrlRef.current;
         clearDownloadError();
@@ -210,11 +212,9 @@ export default function SettingsScreen() {
     });
   }, [downloadError]);
 
-  const locales = [
-    { key: "zh-CN", label: "简体中文" },
-    { key: "zh-HK", label: "繁體中文（港）" },
-    { key: "zh-TW", label: "繁體中文（台）" },
-  ];
+  // 语言列表由 i18n 的 LOCALES 派生，新增语言只需改字典一处。
+  // 此前这里手写三项、漏掉了 ja-JP，导致整套已实现的日语文案永远选不到。
+  const locales = LOCALES.map((key) => ({ key, label: LOCALE_LABELS[key] }));
 
   // 根据连通性结果派生展示信息：标签、徽标颜色、文字颜色
   const routeDisplay = deriveRouteDisplay(ping);
@@ -236,12 +236,12 @@ export default function SettingsScreen() {
       >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* ── 主题 ── */}
-        <SectionLabel text="主题" theme={theme} />
+        <SectionLabel text={t("theme")} theme={theme} />
         <View style={[styles.card, { backgroundColor: theme.panel }]}>
           {(["dark", "light", "system"] as const).map((m) => (
             <RadioRow
               key={m}
-              label={m === "dark" ? "深色" : m === "light" ? "浅色" : "跟随系统"}
+              label={m === "dark" ? t("themeDark") : m === "light" ? t("themeLight") : t("themeSystem")}
               selected={themeMode === m}
               onPress={() => setThemeMode(m)}
               theme={theme}
@@ -250,14 +250,14 @@ export default function SettingsScreen() {
         </View>
 
         {/* ── 语言 ── */}
-        <SectionLabel text="语言" theme={theme} />
+        <SectionLabel text={t("language")} theme={theme} />
         <View style={[styles.card, { backgroundColor: theme.panel }]}>
           {locales.map((l) => (
             <RadioRow
               key={l.key}
               label={l.label}
               selected={locale === l.key}
-              onPress={() => { setLocaleStore(l.key); setLocale(l.key); }}
+              onPress={() => setLocaleStore(l.key)}
               theme={theme}
             />
           ))}
@@ -280,7 +280,7 @@ export default function SettingsScreen() {
                   transition={200}
                   cachePolicy="memory-disk"
                 />
-                <Text style={[styles.rowText, { color: theme.text }]}>{p.name}</Text>
+                <Text style={[styles.rowText, { color: theme.text }]}>{profileDisplayName(p)}</Text>
               </View>
               {currentProfileKey === p.key && <Ionicons name="checkmark" size={20} color={theme.brand} />}
             </TouchableOpacity>
@@ -291,7 +291,7 @@ export default function SettingsScreen() {
         <SectionLabel text={t("serviceStatus")} theme={theme} />
         <View style={[styles.card, { backgroundColor: theme.panel }]}>
           <View style={styles.row}>
-            <Text style={[styles.rowText, { color: theme.text }]}>连通性</Text>
+            <Text style={[styles.rowText, { color: theme.text }]}>{t("connectivity")}</Text>
             {ping === null ? (
               <View style={[styles.statusBadge, { backgroundColor: "rgba(120,120,120,0.12)" }]}>
                 <ActivityIndicator size="small" color={theme.muted} />
@@ -310,14 +310,14 @@ export default function SettingsScreen() {
           </View>
           {ping?.latencyMs != null && ping.reachable && (
             <View style={styles.row}>
-              <Text style={[styles.rowText, { color: theme.text }]}>延迟</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("latency")}</Text>
               <Text style={[styles.rowValue, { color: theme.muted }]}>{ping.latencyMs} ms</Text>
             </View>
           )}
         </View>
 
         {/* ── 关于（点击跳转到关于页面） ── */}
-        <SectionLabel text="关于" theme={theme} />
+        <SectionLabel text={t("about")} theme={theme} />
         <TouchableOpacity
           style={[styles.card, { backgroundColor: theme.panel }]}
           onPress={() => router.push("/about")}
@@ -342,29 +342,29 @@ export default function SettingsScreen() {
           <View style={styles.row}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <RefreshIcon size={22} color={theme.brand} />
-              <Text style={[styles.rowText, { color: theme.text }]}>检查更新</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("checkUpdate")}</Text>
             </View>
             {checking ? (
               <ActivityIndicator size="small" color={theme.muted} />
             ) : otaUpdateReady ? (
-              <Text style={{ fontSize: 12, color: theme.brand, fontWeight: "600" }}>重启生效 →</Text>
+              <Text style={{ fontSize: 12, color: theme.brand, fontWeight: "600" }}>{t("restartToApply")} →</Text>
             ) : apkUpdateAvailable?.hasUpdate ? (
-              <Text style={{ fontSize: 12, color: theme.brand, fontWeight: "600" }}>新版本可用</Text>
+              <Text style={{ fontSize: 12, color: theme.brand, fontWeight: "600" }}>{t("newVersionAvailable")}</Text>
             ) : (
-              <Text style={{ fontSize: 12, color: theme.muted }}>已是最新</Text>
+              <Text style={{ fontSize: 12, color: theme.muted }}>{t("upToDate")}</Text>
             )}
           </View>
         </TouchableOpacity>
 
         {/* ── 自定义 API ── */}
-        <SectionLabel text="自定义 API" theme={theme} />
+        <SectionLabel text={t("customApi")} theme={theme} />
         <View style={[styles.card, { backgroundColor: theme.panel }]}>
           {/* 启用开关 */}
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={[styles.rowText, { color: theme.text }]}>启用自定义接口</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("enableCustomApi")}</Text>
               <Text style={{ fontSize: 12, color: theme.muted, marginTop: 4, lineHeight: 16, flexWrap: "wrap" }}>
-                启用后聊天请求将通过服务端代理转发到你配置的接口，绕过内置模型
+                {t("customApiHint")}
               </Text>
             </View>
             <Switch
@@ -377,7 +377,7 @@ export default function SettingsScreen() {
 
           {/* 协议选择 */}
           <View style={[styles.row, { justifyContent: "space-between" }]}>
-            <Text style={[styles.rowText, { color: theme.text }]}>接口格式</Text>
+            <Text style={[styles.rowText, { color: theme.text }]}>{t("apiFormat")}</Text>
             <View style={{ flexDirection: "row", gap: 6 }}>
               {([
                 { key: "openai", label: "OpenAI" },
@@ -447,7 +447,7 @@ export default function SettingsScreen() {
 
           {/* 模型 + 获取可用模型按钮 */}
           <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.muted }]}>模型</Text>
+            <Text style={[styles.fieldLabel, { color: theme.muted }]}>{t("model")}</Text>
             <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
               <TextInput
                 style={[
@@ -477,7 +477,7 @@ export default function SettingsScreen() {
                   <ActivityIndicator size="small" color={theme.brand} />
                 ) : (
                   <Text style={{ fontSize: 12, fontWeight: "600", color: theme.brand }}>
-                    获取模型
+                    {t("fetchModels")}
                   </Text>
                 )}
               </TouchableOpacity>

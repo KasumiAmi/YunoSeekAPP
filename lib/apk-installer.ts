@@ -5,6 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import { t } from "./i18n";
 
 const APK_FILENAME = "yunoseek-update.apk";
 const DOWNLOAD_DIR = `${FileSystem.documentDirectory}apk_updates/`;
@@ -42,7 +43,7 @@ export async function downloadAndInstallApk(
 
   const result = await downloadResumable.downloadAsync();
   if (!result || result.status !== 200) {
-    throw new Error(`下载失败: HTTP ${result?.status ?? "unknown"}`);
+    throw new Error(t("errDownloadHttp", { status: result?.status ?? "unknown" }));
   }
 
   // 4. 构造 content:// URI

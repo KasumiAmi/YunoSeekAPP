@@ -23,7 +23,8 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useStore, type Message } from "../lib/store";
 import { type ThemeColors } from "../lib/theme";
-import { profiles, type Profile } from "../lib/profiles";
+import { profiles, profileDisplayName, type Profile } from "../lib/profiles";
+import { useLocale, webViewStrings } from "../lib/i18n";
 
 // vendor 资源：构建前由 scripts/gen-vendor.js 从 .txt 生成 .ts，直接内联到 bundle
 import markedJs from "../assets/vendor/marked.min";
@@ -56,6 +57,11 @@ interface Props {
   onRetry?: (msgId: string) => void;
   onSwitchVersion?: (msgId: string, direction: -1 | 1) => void;
   onEdit?: (msgId: string) => void;
+}
+
+/** 注入 WebView 的当前语言文案（切换语言时热更新，不重载 WebView） */
+function stringsInjectJS(): string {
+  return `window.setStrings(${JSON.stringify(webViewStrings())}); true;`;
 }
 
 // ── CSS（使用 CSS 变量，主题切换时热更新，无需重载 WebView） ──────────────────────────────────────────
@@ -338,6 +344,19 @@ const JS = `
     return escapeBasic(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // ── 本地化文案 ──
+  // 由 RN 侧通过 window.setStrings() 注入当前语言的文案（见 lib/i18n.ts 的 webViewStrings）。
+  // 这里的默认值仅在注入到达前的极短窗口内使用。
+  var STR = {
+    searchedPages: '已搜索到 {n} 个网页',
+    thinking: '思考中...',
+    deepThought: '深度思考',
+    retry: '重试'
+  };
+  function fmt(tpl, name, value) {
+    return String(tpl).split('{' + name + '}').join(String(value));
+  }
+
   // ── SVG 图标（Lucide 风格，与 Ionicons 对齐） ──
   var ICON_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
   var ICON_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
@@ -447,7 +466,7 @@ const JS = `
     var html = '';
     html += '<div class="search-badge" onclick="window.toggleSearch(\\'' + escapeAttr(m.id) + '\\')">';
     html += ICON_GLOBE;
-    html += '<span>已搜索到 ' + m.sr.length + ' 个网页</span>';
+    html += '<span>' + escapeBasic(fmt(STR.searchedPages, 'n', m.sr.length)) + '</span>';
     html += '<span class="chevron-icon">' + ICON_CHEVRON_DOWN + '</span>';
     html += '</div>';
     html += '<div class="search-list" style="display:none">';
@@ -493,9 +512,9 @@ const JS = `
         html += '<div class="reasoning-header" onclick="window.toggleReasoning(\\'' + escapeAttr(m.id) + '\\')">';
         if (m.st) {
           html += '<div class="thinking-spinner"></div>';
-          html += '<span class="reasoning-label">思考中...</span>';
+          html += '<span class="reasoning-label">' + escapeBasic(STR.thinking) + '</span>';
         } else {
-          html += '<span class="reasoning-label">深度思考</span>';
+          html += '<span class="reasoning-label">' + escapeBasic(STR.deepThought) + '</span>';
           html += '<span class="chevron-icon">' + ICON_CHEVRON_DOWN + '</span>';
         }
         html += '</div>';
@@ -526,7 +545,7 @@ const JS = `
       if (m.err) {
         html += '<div class="error-row">';
         html += '<span class="error-text">' + escapeBasic(m.err) + '</span>';
-        html += '<button class="retry-btn" onclick="window.retryMessage(\\'' + escapeAttr(m.id) + '\\')">' + ICON_RETRY + ' 重试</button>';
+        html += '<button class="retry-btn" onclick="window.retryMessage(\\'' + escapeAttr(m.id) + '\\')">' + ICON_RETRY + ' ' + escapeBasic(STR.retry) + '</button>';
         html += '</div>';
       }
 
@@ -578,6 +597,13 @@ const JS = `
       msgs.forEach(function(m) { m.classList.add('visible'); });
     });
   }
+
+  // ── 文案热更新（切换语言） ──
+  // 只改 STR；调用方随后调 renderAll 重绘已有消息。
+  window.setStrings = function(next) {
+    if (!next) return;
+    for (var k in next) { if (next[k]) STR[k] = next[k]; }
+  };
 
   // ── 主题热更新（CSS 变量） ──
   window.setTheme = function(vars) {
@@ -793,7 +819,8 @@ function serializeMessages(
 ): string {
   return JSON.stringify(
     messages.map((m) => {
-      const p = (m.profileKey && profileMap[m.profileKey]) || defaultProfile;
+      const known = !!(m.profileKey && profileMap[m.profileKey]);
+      const p = known ? profileMap[m.profileKey!] : defaultProfile;
       return {
         id: m.id,
         role: m.role,
@@ -806,7 +833,9 @@ function serializeMessages(
         sr: m.searchResults,
         att: m.attachments?.map((a) => ({ uri: a.uri, w: a.width, h: a.height })),
         av: m.role === "assistant" ? p.avatar : undefined,
-        pn: m.role === "assistant" ? m.profileName || p.name : undefined,
+        // 能按 profileKey 查到角色时用 profileMap 的名字（已按当前语言本地化）；
+        // 查不到才回退到消息里持久化的 profileName（规范名，永远是简体中文）。
+        pn: m.role === "assistant" ? (known ? p.name : m.profileName || p.name) : undefined,
         vs: m.versions?.length || 0,
         cv: m.currentVersion ?? 0,
       };
@@ -840,19 +869,22 @@ export const ConversationView = forwardRef<ConversationViewHandle, Props>(
     const messagesRef = useRef(messages);
     const lastRenderedRef = useRef<Message[]>([]);
     const convKeyRef = useRef("");
+    // 订阅语言：WebView 内的文案由 RN 注入，切换语言时需要重新注入并重绘
+    const locale = useLocale();
 
-    // 所有角色的头像映射（用于按 profileKey 查找消息对应角色头像）
+    // 所有角色的头像映射（用于按 profileKey 查找消息对应角色头像 + 展示名）
+    // 依赖 locale：展示名随语言变化，切换语言后需要重建
     const profileMap = useMemo(() => {
       const map: Record<string, { avatar: string; name: string }> = {};
       for (const p of profiles) {
-        map[p.key] = { avatar: p.avatar, name: p.name };
+        map[p.key] = { avatar: p.avatar, name: profileDisplayName(p) };
       }
       return map;
-    }, []);
+    }, [locale]);
 
     const defaultProfile = useMemo(
-      () => ({ avatar: profile.avatar, name: profile.name }),
-      [profile.avatar, profile.name]
+      () => ({ avatar: profile.avatar, name: profileDisplayName(profile) }),
+      [profile, locale]
     );
 
     // 静态 HTML shell（仅构建一次，永不重载）
@@ -890,6 +922,8 @@ export const ConversationView = forwardRef<ConversationViewHandle, Props>(
       webviewRef.current?.injectJavaScript(
         `document.documentElement.style.setProperty('--pad-top','${topInset}px');document.documentElement.style.setProperty('--pad-bottom','${bottomInset}px');true;`
       );
+      // 文案必须在 renderAll 之前注入，否则首屏会用 STR 的简体中文默认值渲染
+      webviewRef.current?.injectJavaScript(stringsInjectJS());
       const serialized = serializeMessages(messagesRef.current, profileMap, defaultProfile);
       // 关键：用 JSON.stringify 包裹已序列化的 JSON 字符串，使其成为 JS 字符串字面量。
       // 不能用模板字面量 `${serialized}`：那样 renderAll 收到的是数组对象而非字符串，
@@ -955,6 +989,23 @@ export const ConversationView = forwardRef<ConversationViewHandle, Props>(
       })}); true;`;
       webviewRef.current.injectJavaScript(js);
     }, [theme]);
+
+    // 语言变化：重新注入文案 + 全量重绘。
+    // WebView 的消息 HTML 是渲染时拼好的字符串，改 STR 不会影响已在 DOM 里的节点，
+    // 所以必须 renderAll 一次。
+    // 依赖只放 locale：若把 defaultProfile 也列进去，切换角色会触发一次
+    // 多余的全量重绘 + flyAndBlur 入场动画。序列化所需的值走 ref 读取最新值。
+    const serializeDepsRef = useRef({ profileMap, defaultProfile });
+    serializeDepsRef.current = { profileMap, defaultProfile };
+    useEffect(() => {
+      if (!loadedRef.current || !webviewRef.current) return;
+      webviewRef.current.injectJavaScript(stringsInjectJS());
+      const { profileMap: pm, defaultProfile: dp } = serializeDepsRef.current;
+      const serialized = serializeMessages(messagesRef.current, pm, dp);
+      webviewRef.current.injectJavaScript(
+        'window.renderAll(' + JSON.stringify(serialized) + '); true;'
+      );
+    }, [locale]);
 
     // insets 变化：更新 padding（设 CSS 变量，#messages 自动应用）
     useEffect(() => {

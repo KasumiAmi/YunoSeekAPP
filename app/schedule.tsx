@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
-import { t } from "../lib/i18n";
+import { t, dateLocale } from "../lib/i18n";
 import { animeSchedule } from "../lib/api";
 import { animeBroadcastState, nextScheduleEpisode, formatCountdown } from "../lib/anime-schedule-time";
 
@@ -107,7 +107,7 @@ export default function ScheduleScreen() {
                 </Text>
                 {nextEp.airDate ? (
                   <Text style={[styles.nextDate, { color: theme.muted }]}>
-                    {new Date(nextEp.airDate).toLocaleDateString(locale === "ja-JP" ? "ja-JP" : "zh-CN", {
+                    {new Date(nextEp.airDate).toLocaleDateString(dateLocale(locale), {
                       month: "long",
                       day: "numeric",
                       weekday: "short",
@@ -115,7 +115,7 @@ export default function ScheduleScreen() {
                   </Text>
                 ) : (
                   <Text style={[styles.nextDate, { color: theme.muted }]}>
-                    {new Date(broadcastState.targetAt).toLocaleDateString(locale === "ja-JP" ? "ja-JP" : "zh-CN", {
+                    {new Date(broadcastState.targetAt).toLocaleDateString(dateLocale(locale), {
                       month: "long",
                       day: "numeric",
                       weekday: "short",
@@ -125,7 +125,7 @@ export default function ScheduleScreen() {
               </View>
               <View style={styles.countdownWrap}>
                 <Text style={[styles.countdownLabel, { color: theme.muted }]}>
-                  {broadcastState.live ? "正在开播" : "开播倒计时"}
+                  {broadcastState.live ? t("nowAiring") : t("airCountdown")}
                 </Text>
                 {broadcastState.live ? (
                   <Text style={[styles.countdownText, { color: theme.brand }]}>ON AIR</Text>
@@ -158,7 +158,7 @@ export default function ScheduleScreen() {
                   </Text>
                   {ep.airDate && (
                     <Text style={[styles.epDate, { color: theme.muted }]}>
-                      {new Date(ep.airDate).toLocaleDateString(locale === "ja-JP" ? "ja-JP" : "zh-CN")}
+                      {new Date(ep.airDate).toLocaleDateString(dateLocale(locale))}
                     </Text>
                   )}
                   {ep.staff && (
@@ -184,7 +184,7 @@ export default function ScheduleScreen() {
               onPress={() => Linking.openURL(data.sourceUrls[0]).catch(() => {})}
             >
               <Ionicons name="link-outline" size={14} color={theme.brand} />
-              <Text style={{ color: theme.brand, fontSize: 13, marginLeft: 4 }}>来源</Text>
+              <Text style={{ color: theme.brand, fontSize: 13, marginLeft: 4 }}>{t("sourceLink")}</Text>
             </TouchableOpacity>
           )}
         </ScrollView>

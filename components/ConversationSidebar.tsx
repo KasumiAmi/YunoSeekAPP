@@ -29,6 +29,7 @@ import { useRouter } from "expo-router";
 import { useStore, type Conversation, flushPendingWrites } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
 import { t } from "../lib/i18n";
+import { profileDisplayName } from "../lib/profiles";
 import { modelHealth, formatTokenUsage, handoffPush } from "../lib/api";
 
 const { width: SCREEN_W } = Dimensions.get("window");
@@ -226,10 +227,10 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
         exportedAt: new Date().toISOString(),
       });
       await flushPendingWrites();
-      setSyncStatus({ text: "已同步", ok: true });
+      setSyncStatus({ text: t("synced"), ok: true });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e: any) {
-      setSyncStatus({ text: e?.message || "同步失败", ok: false });
+      setSyncStatus({ text: e?.message || t("syncFailed"), ok: false });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setSyncing(false);
@@ -374,7 +375,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
             <Ionicons name="search" size={16} color={theme.muted} />
             <TextInput
               style={{ flex: 1, fontSize: 14, color: theme.text, padding: 0 }}
-              placeholder="搜索对话内容..."
+              placeholder={t("searchConversationPlaceholder")}
               placeholderTextColor={theme.muted}
               value={searchText}
               onChangeText={setSearchText}
@@ -400,7 +401,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
             hitSlop={6}
           >
             <Ionicons name="library-outline" size={18} color={theme.muted} />
-            <Text style={[styles.functionBtnText, { color: theme.muted }]} numberOfLines={1}>档案</Text>
+            <Text style={[styles.functionBtnText, { color: theme.muted }]} numberOfLines={1}>{t("archiveShort")}</Text>
           </TouchableOpacity>
 
           {/* Web 版：跳转浏览器 */}
@@ -413,7 +414,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
             hitSlop={6}
           >
             <Ionicons name="globe-outline" size={18} color={theme.muted} />
-            <Text style={[styles.functionBtnText, { color: theme.muted }]} numberOfLines={1}>Web 版</Text>
+            <Text style={[styles.functionBtnText, { color: theme.muted }]} numberOfLines={1}>{t("webVersion")}</Text>
           </TouchableOpacity>
 
           {/* 全站 Token：常显在右侧，点按手动刷新 */}
@@ -445,10 +446,10 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
             </View>
           ) : (
             <>
-              {renderGroup("今天", grouped.today, 0)}
-              {renderGroup("7 天内", grouped.week, grouped.today.length)}
-              {renderGroup("30 天内", grouped.month, grouped.today.length + grouped.week.length)}
-              {renderGroup("更早", grouped.older, grouped.today.length + grouped.week.length + grouped.month.length)}
+              {renderGroup(t("groupToday"), grouped.today, 0)}
+              {renderGroup(t("groupWeek"), grouped.week, grouped.today.length)}
+              {renderGroup(t("groupMonth"), grouped.month, grouped.today.length + grouped.week.length)}
+              {renderGroup(t("groupOlder"), grouped.older, grouped.today.length + grouped.week.length + grouped.month.length)}
             </>
           )}
         </ScrollView>
@@ -466,7 +467,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
           >
             <Image source={{ uri: profile.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
             <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: theme.text, marginLeft: 10 }} numberOfLines={1}>
-              {profile.name}
+              {profileDisplayName(profile)}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -510,9 +511,9 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
                 router.push("/handoff");
               }}
             >
-              <Text style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>当前引继码 · 点击进入管理</Text>
+              <Text style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>{t("currentHandoffHint")}</Text>
               <Text style={{ fontSize: 16, fontWeight: "700", letterSpacing: 1.5, color: theme.text }} numberOfLines={1}>
-                {handoffToken || "正在生成..."}
+                {handoffToken || t("generating")}
               </Text>
             </TouchableOpacity>
 
@@ -535,7 +536,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
               >
                 <Ionicons name="cloud-upload-outline" size={14} color={theme.brand} />
                 <Text style={{ fontSize: 12, fontWeight: "600", color: theme.brand }}>
-                  {syncing ? "同步中..." : "同步会话"}
+                  {syncing ? t("syncing") : t("syncSessions")}
                 </Text>
               </TouchableOpacity>
               {syncStatus && (
@@ -569,7 +570,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
               />
               <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 12 }}>
                 <TouchableOpacity onPress={() => setRenamingConv(null)} style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
-                  <Text style={{ color: theme.muted, fontSize: 14 }}>取消</Text>
+                  <Text style={{ color: theme.muted, fontSize: 14 }}>{t("cancel")}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => {
@@ -578,7 +579,7 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
                   }}
                   style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: `rgba(${theme.brandRgb},0.15)`, borderRadius: 8 }}
                 >
-                  <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "600" }}>确定</Text>
+                  <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "600" }}>{t("confirm")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -640,14 +641,14 @@ export function ConversationSidebar({ open, onClose, blurTarget, translateX, ove
           <View style={{ width: "100%", backgroundColor: theme.panel, borderRadius: 18, padding: 22, alignItems: "center" }}>
             <Text style={{ fontSize: 16, fontWeight: "700", color: theme.text, marginBottom: 8 }}>{t("delete")}</Text>
             <Text style={{ fontSize: 14, color: theme.muted, textAlign: "center", marginBottom: 20 }}>
-              确定删除此对话？此操作不可撤销。
+              {t("deleteConversationConfirm")}
             </Text>
             <View style={{ flexDirection: "row", gap: 12, width: "100%" }}>
               <TouchableOpacity
                 onPress={() => setDeletingConv(null)}
                 style={{ flex: 1, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.line, alignItems: "center" }}
               >
-                <Text style={{ fontSize: 14, fontWeight: "600", color: theme.text }}>取消</Text>
+                <Text style={{ fontSize: 14, fontWeight: "600", color: theme.text }}>{t("cancel")}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => {

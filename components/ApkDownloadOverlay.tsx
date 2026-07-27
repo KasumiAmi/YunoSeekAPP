@@ -4,6 +4,7 @@ import React from "react";
 import { Modal, View, Text, ActivityIndicator, StyleSheet, useColorScheme } from "react-native";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
+import { t, useLocale } from "../lib/i18n";
 
 interface Props {
   visible: boolean;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function ApkDownloadOverlay({ visible, progress }: Props) {
+  useLocale();
   const systemScheme = useColorScheme();
   const themeMode = useStore((s) => s.themeMode);
   const profile = useStore((s) => s.getCurrentProfile());
@@ -22,7 +24,7 @@ export function ApkDownloadOverlay({ visible, progress }: Props) {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {}}>
       <View style={styles.backdrop}>
         <View style={[styles.card, { backgroundColor: theme.panel }]}>
-          <Text style={[styles.title, { color: theme.text }]}>正在下载更新</Text>
+          <Text style={[styles.title, { color: theme.text }]}>{t("downloadingUpdate")}</Text>
           <Text style={[styles.pct, { color: theme.brand }]}>{pct}%</Text>
           <View style={[styles.bar, { backgroundColor: "rgba(120,120,120,0.15)" }]}>
             <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: theme.brand }]} />

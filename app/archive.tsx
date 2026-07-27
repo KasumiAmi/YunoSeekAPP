@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
-import { t } from "../lib/i18n";
+import { t, dateLocale } from "../lib/i18n";
 import { archiveCatalog, archiveEntry } from "../lib/api";
 
 const API_BASE = "https://yunoseek.ownbangdream.asia";
@@ -119,7 +119,7 @@ export default function ArchiveScreen() {
       : detail.paragraphs || [];
     const detailImage = resolveMediaUrl(detail.image);
     const detailImgFailed = detail.id ? !!imgErrors[`detail:${detail.id}`] : false;
-    const localeForDate = locale === "ja-JP" ? "ja-JP" : "zh-CN";
+    const localeForDate = dateLocale(locale);
     const relatedItems: any[] = Array.isArray(detail.related) ? detail.related : [];
 
     return (

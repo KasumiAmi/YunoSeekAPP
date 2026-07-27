@@ -26,7 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useStore, selectAnnouncementUnread, announcementIdentity } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
-import { t } from "../lib/i18n";
+import { t, dateLocale, type Locale } from "../lib/i18n";
 import { useAnnouncement } from "../lib/use-announcement";
 import { HtmlRenderer } from "./HtmlRenderer";
 
@@ -38,9 +38,9 @@ const MAX_VISIBLE = 3;
  * 格式化公告更新时间：与 web 端对齐，显示日期 + 时分
  * web 端使用 Intl.DateTimeFormat(dateStyle: "medium", timeStyle: "short")
  */
-function formatAnnouncementTime(timestamp: number, locale: string): string {
+function formatAnnouncementTime(timestamp: number, locale: Locale): string {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
-  const lang = locale === "ja-JP" ? "ja-JP" : "zh-CN";
+  const lang = dateLocale(locale);
   try {
     return new Intl.DateTimeFormat(lang, {
       year: "numeric",
@@ -251,7 +251,7 @@ export function AnnouncementBanner() {
                   {item.content && <HtmlRenderer content={item.content} />}
                   {item.updatedAt ? (
                     <Text style={[styles.annDate, { color: theme.muted }]}>
-                      {t("announcementUpdated").replace("{time}", formatAnnouncementTime(item.updatedAt, locale))}
+                      {t("announcementUpdated", { time: formatAnnouncementTime(item.updatedAt, locale) })}
                     </Text>
                   ) : null}
                 </View>

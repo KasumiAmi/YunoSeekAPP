@@ -23,6 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
+import { t, useLocale } from "../lib/i18n";
 import {
   SparkleIcon,
   AlertTriangleIcon,
@@ -60,6 +61,7 @@ const ANIM_IN_DELAY = 80;
 const ANIM_OUT = 280;
 
 export function UpdateDialog({ visible, config, onRequestClose }: Props) {
+  useLocale();
   const systemScheme = useColorScheme();
   const themeMode = useStore((s) => s.themeMode);
   const profile = useStore((s) => s.getCurrentProfile());
@@ -266,7 +268,7 @@ export function UpdateDialog({ visible, config, onRequestClose }: Props) {
                 activeOpacity={0.7}
               >
                 <Text style={[styles.btnText, { color: theme.text }]}>
-                  {config.cancelText ?? "稍后"}
+                  {config.cancelText ?? t("later")}
                 </Text>
               </TouchableOpacity>
             )}
@@ -284,7 +286,7 @@ export function UpdateDialog({ visible, config, onRequestClose }: Props) {
                 activeOpacity={0.7}
               >
                 <Text style={[styles.btnText, { color: meta.accent, fontWeight: "600" }]}>
-                  {config.retryText ?? "重试"}
+                  {config.retryText ?? t("retry")}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -309,7 +311,7 @@ export function UpdateDialog({ visible, config, onRequestClose }: Props) {
               >
                 <DownloadIcon size={16} color="#fff" />
                 <Text style={[styles.btnText, { color: "#fff", fontWeight: "600", marginLeft: 6 }]}>
-                  {config.confirmText ?? "立即下载"}
+                  {config.confirmText ?? t("downloadNow")}
                 </Text>
               </TouchableOpacity>
             ) : null}

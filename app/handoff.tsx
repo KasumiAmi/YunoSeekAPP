@@ -39,21 +39,23 @@ export default function HandoffScreen() {
 
   const [inputToken, setInputToken] = useState("");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
+  // 状态带 ok 标志：此前靠 status.includes("成功") 判断成败来决定颜色，
+  // 文案本地化后（繁体「復原成功」/日语「復元しました」）该匹配必然失效。
+  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
   // 恢复确认弹窗：用应用内 Modal 替代原生 Alert.alert
   const [confirmRestore, setConfirmRestore] = useState(false);
 
   const handleRotate = async () => {
     setBusy(true);
-    setStatus("");
+    setStatus(null);
     try {
       const res = await handoffCreate();
       setHandoffToken(res.token);
       await flushPendingWrites();
-      setStatus("引继码已更换");
+      setStatus({ text: t("handoffRotated"), ok: true });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e: any) {
-      setStatus(e?.message || t("error"));
+      setStatus({ text: e?.message || t("error"), ok: false });
     } finally {
       setBusy(false);
     }
@@ -63,13 +65,13 @@ export default function HandoffScreen() {
     if (!handoffToken) return;
     await Clipboard.setStringAsync(handoffToken);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setStatus(t("copied"));
+    setStatus({ text: t("copied"), ok: true });
   };
 
   const handlePush = async () => {
     if (!handoffToken) return;
     setBusy(true);
-    setStatus("");
+    setStatus(null);
     try {
       // 剥离 base64 后再推送：内存中的 conversations 包含 base64 图片数据，
       // 如果直接推送，服务端会存储大量 base64，拉回时会让内存暴涨甚至导致写入超限。
@@ -89,10 +91,10 @@ export default function HandoffScreen() {
         mergeConversations(data.conversations);
         await flushPendingWrites();
       }
-      setStatus("已同步到云端");
+      setStatus({ text: t("syncedToCloud"), ok: true });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e: any) {
-      setStatus(e?.message || t("error"));
+      setStatus({ text: e?.message || t("error"), ok: false });
     } finally {
       setBusy(false);
     }
@@ -111,7 +113,7 @@ export default function HandoffScreen() {
     if (!tk) return;
     setConfirmRestore(false);
     setBusy(true);
-    setStatus("");
+    setStatus(null);
     try {
       // 带上本地 conversations 让服务端做双向合并（不丢本地独有会话）。
       // 剥离 base64 避免上传大量图片数据。
@@ -136,13 +138,13 @@ export default function HandoffScreen() {
         // 如果用户在写入未完成时退出应用，数据可能未落盘 → 重启后丢失。
         // flushPendingWrites 等待写入队列清空，确保数据安全落盘。
         await flushPendingWrites();
-        setStatus("恢复成功");
+        setStatus({ text: t("restoreSuccess"), ok: true });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        setStatus("无数据");
+        setStatus({ text: t("noData"), ok: false });
       }
     } catch (e: any) {
-      setStatus(e?.message || t("error"));
+      setStatus({ text: e?.message || t("error"), ok: false });
     } finally {
       setBusy(false);
     }
@@ -165,7 +167,7 @@ export default function HandoffScreen() {
         </Text>
 
         {/* 当前引继码 */}
-        <Text style={[styles.label, { color: theme.muted }]}>当前引继码</Text>
+        <Text style={[styles.label, { color: theme.muted }]}>{t("currentHandoff")}</Text>
         <View style={[styles.tokenBox, { backgroundColor: theme.panel, borderColor: theme.line }]}>
           {handoffToken ? (
             <TouchableOpacity onPress={handleCopy} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -175,7 +177,7 @@ export default function HandoffScreen() {
               <Ionicons name="copy-outline" size={16} color={theme.muted} />
             </TouchableOpacity>
           ) : (
-            <Text style={{ color: theme.muted, fontSize: 14 }}>正在生成...</Text>
+            <Text style={{ color: theme.muted, fontSize: 14 }}>{t("generating")}</Text>
           )}
         </View>
 
@@ -186,10 +188,10 @@ export default function HandoffScreen() {
         </View>
 
         {/* 恢复 */}
-        <Text style={[styles.label, { color: theme.muted, marginTop: 24 }]}>从引继码恢复</Text>
+        <Text style={[styles.label, { color: theme.muted, marginTop: 24 }]}>{t("restoreFromHandoff")}</Text>
         <TextInput
           style={[styles.input, { backgroundColor: theme.panel, color: theme.text, borderColor: theme.line }]}
-          placeholder="输入引继码"
+          placeholder={t("handoffPlaceholder")}
           placeholderTextColor={theme.muted}
           value={inputToken}
           onChangeText={setInputToken}
@@ -212,8 +214,8 @@ export default function HandoffScreen() {
 
         {/* 状态 */}
         {status ? (
-          <Text style={[styles.status, { color: status.includes("成功") || status === t("copied") ? "#4ade80" : theme.muted }]}>
-            {status}
+          <Text style={[styles.status, { color: status.ok ? "#4ade80" : theme.muted }]}>
+            {status.text}
           </Text>
         ) : null}
       </ScrollView>
@@ -224,14 +226,14 @@ export default function HandoffScreen() {
           <View style={{ width: "100%", backgroundColor: theme.panel, borderRadius: 18, padding: 22, alignItems: "center" }}>
             <Text style={{ fontSize: 16, fontWeight: "700", color: theme.text, marginBottom: 8 }}>{t("handoffRestore")}</Text>
             <Text style={{ fontSize: 14, color: theme.muted, textAlign: "center", marginBottom: 20 }}>
-              将合并本地与云端的对话（不丢失本地独有会话），确定？
+              {t("mergeConfirm")}
             </Text>
             <View style={{ flexDirection: "row", gap: 12, width: "100%" }}>
               <TouchableOpacity
                 onPress={() => setConfirmRestore(false)}
                 style={{ flex: 1, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.line, alignItems: "center" }}
               >
-                <Text style={{ fontSize: 14, fontWeight: "600", color: theme.text }}>取消</Text>
+                <Text style={{ fontSize: 14, fontWeight: "600", color: theme.text }}>{t("cancel")}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handlePullConfirm}

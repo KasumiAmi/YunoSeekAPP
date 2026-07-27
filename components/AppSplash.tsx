@@ -13,6 +13,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Constants from "expo-constants";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
+import { profileDisplayName, profileBio } from "../lib/profiles";
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
 
@@ -238,7 +239,7 @@ export function AppSplash({ onDone }: Props) {
           <Text style={{ color: textPrimary }}>Yuno</Text>
           <Text style={{ color: theme.brand }}>Seek</Text>
         </Text>
-        <Text style={[styles.appTagline, { color: textSecondary }]}>{profile.name} · {profile.bio.role}</Text>
+        <Text style={[styles.appTagline, { color: textSecondary }]}>{profileDisplayName(profile)} · {profileBio(profile).role}</Text>
       </Animated.View>
 
       {/* 底部版本号（淡入 480ms 延迟 1000ms） */}

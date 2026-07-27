@@ -39,8 +39,8 @@ import { useRouter, useIsFocused } from "expo-router";
 
 import { useStore, flushPendingWrites, type Message, type Attachment, type SearchResult } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
-import { t, setLocale } from "../lib/i18n";
-import { welcomeTitleForProfile } from "../lib/profiles";
+import { t } from "../lib/i18n";
+import { welcomeTitleForProfile, profileDisplayName } from "../lib/profiles";
 import { chatStream, getConfig, summarize, handoffCreate, type ChatMessage as ApiChatMessage } from "../lib/api";
 import { parseSSEStream } from "../lib/sse";
 import { ConversationView, type ConversationViewHandle } from "../components/ConversationView";
@@ -188,15 +188,16 @@ export default function ChatScreen() {
     const url = apkUpdateAvailable.apkDownloadUrl;
     if (url) lastDownloadUrlRef.current = url;
     const message =
-      apkUpdateAvailable.changelog || `新版本 ${apkUpdateAvailable.latestVersion} 可用`;
+      apkUpdateAvailable.changelog ||
+      t("newVersionMessage", { v: apkUpdateAvailable.latestVersion ?? "" });
     if (apkUpdateAvailable.forceUpdate) {
       // 强制更新：不可关闭
       setUpdateDialog({
         variant: "force",
-        title: "必须更新",
+        title: t("mustUpdate"),
         message,
         latestVersion: apkUpdateAvailable.latestVersion,
-        confirmText: "立即下载",
+        confirmText: t("downloadNow"),
         onConfirm: url
           ? () => {
               setUpdateDialog(null);
@@ -208,11 +209,11 @@ export default function ChatScreen() {
       // 非强制：可忽略
       setUpdateDialog({
         variant: "info",
-        title: "发现新版本",
+        title: t("newVersionFound"),
         message,
         latestVersion: apkUpdateAvailable.latestVersion,
-        confirmText: "立即下载",
-        cancelText: "稍后",
+        confirmText: t("downloadNow"),
+        cancelText: t("later"),
         onConfirm: url
           ? () => {
               setUpdateDialog(null);
@@ -235,14 +236,14 @@ export default function ChatScreen() {
     if (!downloadError) return;
     setUpdateDialog({
       variant: "error",
-      title: "下载失败",
+      title: t("downloadFailed"),
       message: downloadError,
-      confirmText: "关闭",
+      confirmText: t("close"),
       onConfirm: () => {
         clearDownloadError();
         setUpdateDialog(null);
       },
-      retryText: "重试",
+      retryText: t("retry"),
       onRetry: () => {
         const url = lastDownloadUrlRef.current;
         clearDownloadError();
@@ -264,7 +265,9 @@ export default function ChatScreen() {
 
   // 初始化
   useEffect(() => {
-    setLocale(locale);
+    // setLocale 已移至 store 的 onRehydrateStorage：
+    // 此 effect 的 deps 是 []，若 _layout 走 5s 超时兜底先渲染，这里读到的是默认 zh-CN，
+    // hydration 完成后也不会重跑，语言会被锁死。
     getConfig()
       .then(setServerConfig)
       .catch(() => {});
@@ -870,8 +873,8 @@ export default function ChatScreen() {
               >
                 <Text style={[styles.streamBubbleText, { color: theme.brand }]}>
                   {streamBubble.live
-                    ? "📺 正在开播"
-                    : `⏰ ${formatCountdown(streamBubble.remainingMs)} 后开播`}
+                    ? t("streamBubbleAiring")
+                    : t("streamBubbleCountdown", { t: formatCountdown(streamBubble.remainingMs) })}
                 </Text>
               </View>
             )}
@@ -885,7 +888,7 @@ export default function ChatScreen() {
               <Image source={{ uri: profile.avatar }} style={styles.avatar} />
               <View style={{ flex: 1, marginLeft: 8 }}>
                 <Text style={[styles.profileName, { color: theme.text }]} numberOfLines={1}>
-                  {profile.name}
+                  {profileDisplayName(profile)}
                 </Text>
                 {reasoning && (
                   <Text style={[styles.profileSub, { color: theme.brand }]} numberOfLines={1}>

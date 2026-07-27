@@ -4,6 +4,7 @@
 import { useState, useCallback, useRef } from "react";
 import { Platform } from "react-native";
 import { downloadAndInstallApk } from "./apk-installer";
+import { t } from "./i18n";
 
 export function useApkDownload() {
   const [downloading, setDownloading] = useState(false);
@@ -13,7 +14,7 @@ export function useApkDownload() {
 
   const download = useCallback(async (url: string) => {
     if (Platform.OS !== "android") {
-      setError("仅支持 Android 设备");
+      setError(t("androidOnly"));
       return;
     }
     if (runningRef.current) return;
@@ -29,7 +30,7 @@ export function useApkDownload() {
       setDownloading(false);
     } catch (err: any) {
       setDownloading(false);
-      setError(err?.message || "请稍后重试");
+      setError(err?.message || t("tryAgainLater"));
     } finally {
       runningRef.current = false;
     }

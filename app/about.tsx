@@ -16,6 +16,7 @@ import Constants from "expo-constants";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
 import { BUILD_TIME } from "../lib/build-info";
+import { t, useLocale, dateLocale } from "../lib/i18n";
 import {
   InfoIcon,
   ClockIcon,
@@ -32,6 +33,7 @@ const BILIBILI_SPACE_URL = "https://space.bilibili.com/3546872008412039";
 const BILIBILI_PINK = "#FB7299";
 
 export default function AboutScreen() {
+  useLocale();
   const router = useRouter();
   const systemScheme = useColorScheme();
   const themeMode = useStore((s) => s.themeMode);
@@ -41,18 +43,18 @@ export default function AboutScreen() {
   const theme = getTheme(mode, profile.themeColor);
 
   // 版本号：app.json 中的 version
-  const appVersion = Constants.expoConfig?.version ?? "1.0.3_0724";
+  const appVersion = Constants.expoConfig?.version ?? "1.0.5_0727";
   // 构建时间：由 scripts/gen-build-info.js 在构建前写入 lib/build-info.ts
   // 直接内联到 bundle，不依赖环境变量或 expo-updates（release 模式下不可靠）
   const buildTimeStr = BUILD_TIME > 0
-    ? new Date(BUILD_TIME).toLocaleString("zh-CN", {
+    ? new Date(BUILD_TIME).toLocaleString(dateLocale(), {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
       })
-    : "未知";
+    : t("unknown");
 
   // 打开 B 站主页：Linking.openURL 会触发系统选择面板，
   // 已注册 space.bilibili.com scheme 的哔哩哔哩客户端会出现在选择列表中
@@ -71,7 +73,7 @@ export default function AboutScreen() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
           <ArrowLeftIcon size={22} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]}>关于</Text>
+        <Text style={[styles.title, { color: theme.text }]}>{t("about")}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -87,7 +89,7 @@ export default function AboutScreen() {
             <Text style={{ color: theme.text }}>Yuno</Text>
             <Text style={{ color: theme.brand }}>Seek</Text>
           </Text>
-          <Text style={[styles.appTagline, { color: theme.muted }]}>不止由乃</Text>
+          <Text style={[styles.appTagline, { color: theme.muted }]}>{t("appTagline")}</Text>
         </View>
 
         {/* 信息卡片 */}
@@ -96,7 +98,7 @@ export default function AboutScreen() {
           <View style={[styles.row, styles.rowBorder, { borderBottomColor: theme.line }]}>
             <View style={styles.rowLeft}>
               <InfoIcon size={20} color={theme.brand} />
-              <Text style={[styles.rowText, { color: theme.text }]}>版本</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("version")}</Text>
             </View>
             <Text style={[styles.rowValue, { color: theme.muted }]}>v{appVersion}</Text>
           </View>
@@ -105,7 +107,7 @@ export default function AboutScreen() {
           <View style={styles.row}>
             <View style={styles.rowLeft}>
               <ClockIcon size={20} color={theme.brand} />
-              <Text style={[styles.rowText, { color: theme.text }]}>构建时间</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("buildTime")}</Text>
             </View>
             <Text style={[styles.rowValue, { color: theme.muted }]}>{buildTimeStr}</Text>
           </View>
@@ -121,7 +123,7 @@ export default function AboutScreen() {
           >
             <View style={styles.rowLeft}>
               <ScaleIcon size={20} color={theme.brand} />
-              <Text style={[styles.rowText, { color: theme.text }]}>开放源代码许可</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("openSourceLicenses")}</Text>
             </View>
             <ChevronRightIcon size={18} color={theme.muted} />
           </TouchableOpacity>
@@ -131,7 +133,7 @@ export default function AboutScreen() {
             <View style={styles.rowLeft}>
               {/* B 站真实 logo（来自 Simple Icons），颜色用 B 站品牌粉 */}
               <BilibiliIcon size={20} color={BILIBILI_PINK} />
-              <Text style={[styles.rowText, { color: theme.text }]}>我的哔哩哔哩主页</Text>
+              <Text style={[styles.rowText, { color: theme.text }]}>{t("bilibiliHome")}</Text>
             </View>
             <ExternalLinkIcon size={16} color={theme.muted} style={{ marginLeft: 6 }} />
           </TouchableOpacity>

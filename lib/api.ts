@@ -1,4 +1,6 @@
 // API 层：封装 server.js 所有 /api/* 端点
+import { t } from "./i18n";
+
 const API_BASE = "https://yunoseek.ownbangdream.asia";
 
 // 从上游错误响应里抽出可读消息，避免把整个 JSON 原文塞给用户
@@ -23,11 +25,11 @@ function friendlyError(prefix: string, status: number, body: string): Error {
   }
   // 2. 常见 HTTP 状态码翻译
   if (!msg) {
-    if (status === 429) msg = "请求过于频繁，请稍后再试";
-    else if (status === 401 || status === 403) msg = "接口鉴权失败，请检查 API Key";
-    else if (status === 404) msg = "接口不存在（404）";
-    else if (status >= 500) msg = `服务器暂时不可用（${status}）`;
-    else msg = `请求失败（HTTP ${status}）`;
+    if (status === 429) msg = t("errRateLimit");
+    else if (status === 401 || status === 403) msg = t("errAuth");
+    else if (status === 404) msg = t("errNotFound");
+    else if (status >= 500) msg = t("errServer", { status });
+    else msg = t("errRequest", { status });
   }
   return new Error(msg);
 }

@@ -14,7 +14,8 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
-import type { Profile } from "../lib/profiles";
+import { profileDisplayName, profileBio, type Profile } from "../lib/profiles";
+import { t, useLocale } from "../lib/i18n";
 
 interface Props {
   profile: Profile;
@@ -23,11 +24,13 @@ interface Props {
 }
 
 export function ProfileModal({ profile, visible, onClose }: Props) {
+  useLocale();
   const systemScheme = useColorScheme();
   const themeMode = useStore((s) => s.themeMode);
   const mode = resolveThemeMode(themeMode, systemScheme);
   const theme = getTheme(mode, profile.themeColor);
   const [showSyu, setShowSyu] = useState(false);
+  const bio = profileBio(profile);
 
   const imageUri = showSyu && profile.syu ? profile.syu : profile.avatar;
 
@@ -64,20 +67,20 @@ export function ProfileModal({ profile, visible, onClose }: Props) {
               >
                 <Ionicons name="swap-horizontal-outline" size={14} color={theme.brand} />
                 <Text style={{ color: theme.brand, fontSize: 12, marginLeft: 4 }}>
-                  {showSyu ? "角色照" : "声优照"}
+                  {showSyu ? t("characterPhoto") : t("voiceActorPhoto")}
                 </Text>
               </TouchableOpacity>
             )}
 
             {/* 名字 */}
-            <Text style={[styles.name, { color: theme.text }]}>{profile.name}</Text>
+            <Text style={[styles.name, { color: theme.text }]}>{profileDisplayName(profile)}</Text>
 
             {/* Bio */}
-            <BioRow label="定位" value={profile.bio.role} theme={theme} />
-            <BioRow label="花语" value={profile.bio.tagline} theme={theme} />
-            <BioRow label="简介" value={profile.bio.meta} theme={theme} />
-            {profile.bio.likes ? <BioRow label="喜好" value={profile.bio.likes} theme={theme} /> : null}
-            {profile.bio.trivia ? <BioRow label="轶事" value={profile.bio.trivia} theme={theme} /> : null}
+            <BioRow label={t("bioRole")} value={bio.role} theme={theme} />
+            <BioRow label={t("bioTagline")} value={bio.tagline} theme={theme} />
+            <BioRow label={t("bioMeta")} value={bio.meta} theme={theme} />
+            {bio.likes ? <BioRow label={t("bioLikes")} value={bio.likes} theme={theme} /> : null}
+            {bio.trivia ? <BioRow label={t("bioTrivia")} value={bio.trivia} theme={theme} /> : null}
           </ScrollView>
         </View>
       </View>

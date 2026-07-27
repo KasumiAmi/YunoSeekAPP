@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { profiles, randomProfile, type Profile } from "./profiles";
+import { setLocale as applyLocale, type Locale } from "./i18n";
 
 // ============================================================================
 // AsyncStorage 分块存储 + 安全包装
@@ -299,7 +300,7 @@ interface State {
 
   // 设置
   themeMode: "dark" | "light" | "system";
-  locale: string;
+  locale: Locale;
   reasoning: boolean;
   reasoningEffort: string;
   vision: boolean;
@@ -334,7 +335,7 @@ interface State {
   setCurrentProfile: (key: string) => void;
   shuffleProfile: () => void;
   setThemeMode: (mode: "dark" | "light" | "system") => void;
-  setLocale: (locale: string) => void;
+  setLocale: (locale: Locale) => void;
   toggleReasoning: () => void;
   setReasoningEffort: (effort: string) => void;
   toggleVision: () => void;
@@ -515,7 +516,13 @@ export const useStore = create<State>()(
       },
 
       setThemeMode: (mode) => set({ themeMode: mode }),
-      setLocale: (locale) => set({ locale }),
+      // 语言的唯一入口：同时更新 store 与 i18n 模块级 locale。
+      // 之前 store 与 i18n 各自持有状态，靠 settings.tsx 手动两处都调，
+      // 任何别处调用 store.setLocale 都会让 t() 停留在旧语言。
+      setLocale: (locale) => {
+        applyLocale(locale);
+        set({ locale });
+      },
       toggleReasoning: () => set((s) => ({ reasoning: !s.reasoning })),
       setReasoningEffort: (effort) => set({ reasoningEffort: effort }),
       toggleVision: () => set((s) => ({ vision: !s.vision })),
@@ -585,6 +592,13 @@ export const useStore = create<State>()(
           _hydrationSuccess = true;
         } else {
           console.error("[persist] hydration 失败，AsyncStorage 可能不可用，本会话写入已阻断:", error);
+        }
+        // 把持久化的语言同步到 i18n 模块。
+        // 不能只依赖 index.tsx 的 useEffect：那个 effect 的 deps 是 []，
+        // 若 _layout.tsx 走 5s 超时兜底路径先渲染了 Stack，effect 读到的是默认
+        // "zh-CN"，之后 hydration 完成也不会重跑，语言会被锁死在简体中文。
+        if (state?.locale) {
+          applyLocale(state.locale);
         }
       },
       partialize: (state) => ({

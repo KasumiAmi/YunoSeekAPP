@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 import { useStore } from "../lib/store";
 import { getTheme, resolveThemeMode } from "../lib/theme";
 import { ArrowLeftIcon, ExternalLinkIcon } from "../components/icons";
+import { t, useLocale } from "../lib/i18n";
 
 // 主要开源依赖及其许可信息
 // 完整依赖列表见 package.json
@@ -57,6 +58,7 @@ const LICENSES: LicenseItem[] = [
 ];
 
 export default function LicensesScreen() {
+  useLocale();
   const router = useRouter();
   const systemScheme = useColorScheme();
   const themeMode = useStore((s) => s.themeMode);
@@ -75,13 +77,13 @@ export default function LicensesScreen() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
           <ArrowLeftIcon size={22} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]}>开放源代码许可</Text>
+        <Text style={[styles.title, { color: theme.text }]}>{t("openSourceLicenses")}</Text>
         <View style={{ width: 22 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={[styles.intro, { color: theme.muted }]}>
-          YunoSeek 基于以下开源项目构建，感谢开源社区的贡献。
+          {t("licensesIntro")}
         </Text>
 
         {LICENSES.map((item, index) => (
@@ -110,7 +112,7 @@ export default function LicensesScreen() {
         ))}
 
         <Text style={[styles.footer, { color: theme.muted }]}>
-          所有许可均为 MIT 协议。{"\n"}点击卡片可查看项目源码。
+          {t("licensesFooterLine1")}{"\n"}{t("licensesFooterLine2")}
         </Text>
       </ScrollView>
     </SafeAreaView>
