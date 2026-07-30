@@ -72,7 +72,7 @@ class YunoSeekApiTest {
     }
 
     @Test
-    fun `chatStream sends POST to api-chat-stream with body`() = runTest {
+    fun `chatStream sends POST to api-chat with body`() = runTest {
         server.enqueue(MockResponse().setBody("data: {\"choices\":[]}\n\n"))
 
         val request = ChatRequestDto(
@@ -85,7 +85,7 @@ class YunoSeekApiTest {
 
         val recorded = server.takeRequest()
         assertThat(recorded.method).isEqualTo("POST")
-        assertThat(recorded.path).isEqualTo("/api/chat/stream")
+        assertThat(recorded.path).isEqualTo("/api/chat")
         assertThat(recorded.body.readUtf8()).contains("\"model\":\"gpt-4\"")
     }
 
