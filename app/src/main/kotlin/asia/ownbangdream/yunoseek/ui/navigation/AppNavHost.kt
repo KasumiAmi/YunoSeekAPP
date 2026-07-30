@@ -15,7 +15,7 @@ import androidx.navigation.compose.composable
 /**
  * 应用导航图（spec 9.1）。
  *
- * Phase 5.3：CHAT(DevHome) / ABOUT / LICENSES / SCHEDULE 真实可用；
+ * Phase 5.5：CHAT(ChatScreen) / ABOUT / LICENSES / SCHEDULE 真实可用；
  * 其余路由暂用占位 Composable，待后续 Phase 接入。
  */
 @Composable

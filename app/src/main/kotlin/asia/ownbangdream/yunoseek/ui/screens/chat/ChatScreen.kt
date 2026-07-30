@@ -1,8 +1,10 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
@@ -75,27 +77,43 @@ fun ChatScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                if (uiState.selectedConversationId == null) {
-                    // Empty state
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                    ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Error banner (clickable to dismiss)
+                    uiState.error?.let { err ->
                         Text(
-                            t("newChat"),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            t("noConversations"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
+                            err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.clearError() }
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
-                } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
+
+                    if (uiState.selectedConversationId == null) {
+                        // Empty state (fills remaining space)
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    t("newChat"),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    t("noConversations"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
+                        }
+                    } else {
                         ConversationList(
                             messages = uiState.messages,
                             isStreaming = uiState.isStreaming,
@@ -109,21 +127,6 @@ fun ChatScreen(
                             onStop = viewModel::stopStreaming,
                             onToggleReasoning = { },
                             onToggleWebSearch = { }
-                        )
-                    }
-                }
-
-                // Error toast (simple text at bottom)
-                uiState.error?.let { err ->
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Text(
-                            err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp)
                         )
                     }
                 }
