@@ -41,6 +41,7 @@ fun DevHomeScreen(navController: NavHostController) {
             Button(onClick = { navController.navigate(Routes.ABOUT) }) { Text(t("about")) }
             Button(onClick = { navController.navigate(Routes.LICENSES) }) { Text(t("openSourceLicenses")) }
             Button(onClick = { navController.navigate(Routes.SCHEDULE) }) { Text(t("schedule")) }
+            Button(onClick = { navController.navigate(Routes.SETTINGS) }) { Text(t("settings")) }
         }
     }
 }

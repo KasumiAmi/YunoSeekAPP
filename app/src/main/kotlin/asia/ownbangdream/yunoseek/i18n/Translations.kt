@@ -82,6 +82,7 @@ object Translations {
         "themeLight" to mapOf(Locale.ZH_CN to "浅色", Locale.ZH_HK to "淺色", Locale.ZH_TW to "淺色", Locale.JA_JP to "ライト"),
         "themeSystem" to mapOf(Locale.ZH_CN to "跟随系统", Locale.ZH_HK to "跟隨系統", Locale.ZH_TW to "跟隨系統", Locale.JA_JP to "システムに従う"),
         "language" to mapOf(Locale.ZH_CN to "语言", Locale.ZH_HK to "語言", Locale.ZH_TW to "語言", Locale.JA_JP to "言語"),
+        "performanceMode" to mapOf(Locale.ZH_CN to "性能模式", Locale.ZH_HK to "效能模式", Locale.ZH_TW to "效能模式", Locale.JA_JP to "パフォーマンスモード"),
         "serviceStatus" to mapOf(Locale.ZH_CN to "服务状态", Locale.ZH_HK to "服務狀態", Locale.ZH_TW to "服務狀態", Locale.JA_JP to "サービス状態"),
         "connectivity" to mapOf(Locale.ZH_CN to "连通性", Locale.ZH_HK to "連線狀態", Locale.ZH_TW to "連線狀態", Locale.JA_JP to "接続状況"),
         "latency" to mapOf(Locale.ZH_CN to "延迟", Locale.ZH_HK to "延遲", Locale.ZH_TW to "延遲", Locale.JA_JP to "レイテンシ"),
