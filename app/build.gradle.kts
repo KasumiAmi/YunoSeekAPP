@@ -137,6 +137,7 @@ dependencies {
     // --- UI Extensions ---
     implementation(libs.chrisbanes.haze)
     implementation(libs.commonmark)
+    implementation(libs.commonmark.ext.gfm.tables)
     implementation(libs.prism4j)
     implementation(libs.aboutlibraries.core)
     implementation(libs.aboutlibraries.compose)

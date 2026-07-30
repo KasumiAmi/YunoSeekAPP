@@ -88,6 +88,7 @@ hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-com
 # ===== UI Extensions =====
 chrisbanes-haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 prism4j = { module = "io.noties:prism4j", version.ref = "prism4j" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutlibraries" }
 aboutlibraries-compose = { module = "com.mikepenz:aboutlibraries-compose", version.ref = "aboutlibraries" }
