@@ -1,9 +1,8 @@
 // app/src/test/kotlin/asia/ownbangdream/yunoseek/ui/screens/schedule/ScheduleViewModelTest.kt
 package asia.ownbangdream.yunoseek.ui.screens.schedule
 
-import asia.ownbangdream.yunoseek.data.remote.dto.AnimeDay
-import asia.ownbangdream.yunoseek.data.remote.dto.AnimeItem
 import asia.ownbangdream.yunoseek.data.remote.dto.AnimeScheduleDto
+import asia.ownbangdream.yunoseek.data.remote.dto.Episode
 import asia.ownbangdream.yunoseek.data.repository.ScheduleRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,9 +35,8 @@ class ScheduleViewModelTest {
     fun `initial state is Loading then Loaded on success`() = runTest(dispatcher) {
         val fake = FakeScheduleRepository(
             AnimeScheduleDto(
-                schedule = listOf(
-                    AnimeDay(day = "周一", anime = listOf(AnimeItem("A", "00:00")))
-                )
+                title = "BanG Dream!",
+                episodes = listOf(Episode(number = 1, titleZh = "第一集"))
             )
         )
         val vm = ScheduleViewModel(fake)
@@ -47,9 +45,10 @@ class ScheduleViewModelTest {
         val state = vm.state.value
         assertThat(state).isInstanceOf(ScheduleUiState.Loaded::class.java)
         val loaded = state as ScheduleUiState.Loaded
-        assertThat(loaded.days).hasSize(1)
-        assertThat(loaded.days[0].day).isEqualTo("周一")
-        assertThat(loaded.days[0].anime[0].title).isEqualTo("A")
+        assertThat(loaded.data.title).isEqualTo("BanG Dream!")
+        assertThat(loaded.data.episodes).hasSize(1)
+        assertThat(loaded.data.episodes[0].number).isEqualTo(1)
+        assertThat(loaded.data.episodes[0].titleZh).isEqualTo("第一集")
     }
 
     @Test
@@ -72,7 +71,7 @@ class ScheduleViewModelTest {
 
         // 修复 fake，再 load()
         fake.throwOnCall = null
-        fake.payload = AnimeScheduleDto(schedule = emptyList())
+        fake.payload = AnimeScheduleDto(episodes = emptyList())
         vm.load()
         advanceUntilIdle()
 
@@ -81,7 +80,7 @@ class ScheduleViewModelTest {
 }
 
 private class FakeScheduleRepository(
-    var payload: AnimeScheduleDto = AnimeScheduleDto(emptyList()),
+    var payload: AnimeScheduleDto = AnimeScheduleDto(),
     var throwOnCall: Throwable? = null
 ) : ScheduleRepository {
     override suspend fun getAnimeSchedule(): AnimeScheduleDto {

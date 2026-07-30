@@ -3,7 +3,7 @@ package asia.ownbangdream.yunoseek.ui.screens.schedule
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import asia.ownbangdream.yunoseek.data.remote.dto.AnimeDay
+import asia.ownbangdream.yunoseek.data.remote.dto.AnimeScheduleDto
 import asia.ownbangdream.yunoseek.data.repository.ScheduleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  */
 sealed interface ScheduleUiState {
     data object Loading : ScheduleUiState
-    data class Loaded(val days: List<AnimeDay>) : ScheduleUiState
+    data class Loaded(val data: AnimeScheduleDto) : ScheduleUiState
     data class Error(val message: String) : ScheduleUiState
 }
 
@@ -41,7 +41,7 @@ class ScheduleViewModel @Inject constructor(
             _state.value = ScheduleUiState.Loading
             _state.value = try {
                 val dto = repository.getAnimeSchedule()
-                ScheduleUiState.Loaded(dto.schedule)
+                ScheduleUiState.Loaded(dto)
             } catch (e: Throwable) {
                 ScheduleUiState.Error(e.localizedMessage ?: e.toString())
             }

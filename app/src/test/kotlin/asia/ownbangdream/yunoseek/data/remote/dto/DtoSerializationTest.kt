@@ -190,19 +190,56 @@ class DtoSerializationTest {
     }
 
     @Test
-    fun `AnimeScheduleDto deserializes by day`() {
+    fun `AnimeScheduleDto deserializes episodes structure`() {
         val source = """
         {
-            "schedule": [
-                {"day": "Monday", "anime": [{"title": "Frieren", "time": "23:00"}]}
-            ]
+            "title": "BanG Dream! Ave Mujica",
+            "originalTitle": "BanG Dream! Ave Mujica",
+            "premiereDate": "2025-01-02",
+            "premiereEpisodeCount": 3,
+            "episodes": [
+                {"number": 1, "titleZh": "第一集", "titleJa": "第1話", "airDate": "2025-01-02", "status": "aired", "staff": "监督: A"},
+                {"number": 2, "titleZh": "第二集", "titleJa": "第2話", "airDate": "2025-01-09", "status": "aired"}
+            ],
+            "sourceUrls": ["https://example.com"]
         }
         """.trimIndent()
 
         val dto = json.decodeFromString<AnimeScheduleDto>(source)
-        assertThat(dto.schedule).hasSize(1)
-        assertThat(dto.schedule[0].day).isEqualTo("Monday")
-        assertThat(dto.schedule[0].anime[0].title).isEqualTo("Frieren")
+        assertThat(dto.title).isEqualTo("BanG Dream! Ave Mujica")
+        assertThat(dto.premiereDate).isEqualTo("2025-01-02")
+        assertThat(dto.premiereEpisodeCount).isEqualTo(3)
+        assertThat(dto.episodes).hasSize(2)
+        assertThat(dto.episodes[0].number).isEqualTo(1)
+        assertThat(dto.episodes[0].titleZh).isEqualTo("第一集")
+        assertThat(dto.episodes[0].titleJa).isEqualTo("第1話")
+        assertThat(dto.episodes[0].airDate).isEqualTo("2025-01-02")
+        assertThat(dto.episodes[0].status).isEqualTo("aired")
+        assertThat(dto.sourceUrls).containsExactly("https://example.com")
+    }
+
+    @Test
+    fun `AnimeScheduleDto tolerates missing fields`() {
+        val source = """
+        {"episodes": [{"number": 1}]}
+        """.trimIndent()
+
+        val dto = json.decodeFromString<AnimeScheduleDto>(source)
+        assertThat(dto.title).isNull()
+        assertThat(dto.episodes).hasSize(1)
+        assertThat(dto.episodes[0].titleZh).isNull()
+        assertThat(dto.episodes[0].airDate).isNull()
+    }
+
+    @Test
+    fun `AnimeScheduleDto tolerates staff as object`() {
+        val source = """
+        {"episodes": [{"number": 1, "staff": {"监督": "A", "脚本": "B"}}]}
+        """.trimIndent()
+
+        val dto = json.decodeFromString<AnimeScheduleDto>(source)
+        assertThat(dto.episodes[0].staff).isNotNull()
+        assertThat(dto.episodes[0].staff!!.toString()).contains("监督")
     }
 
     @Test

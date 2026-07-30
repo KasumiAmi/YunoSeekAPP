@@ -37,7 +37,8 @@ annotation class ShortClient
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val DEFAULT_BASE_URL = "https://api.yunoseek.example.com/"
+    // 与 main 分支 lib/api.ts 的 API_BASE 对齐
+    private const val DEFAULT_BASE_URL = "https://yunoseek.ownbangdream.asia/"
 
     @Provides
     @Singleton

@@ -3,6 +3,7 @@ package asia.ownbangdream.yunoseek.data.remote.dto
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * 服务器配置（GET /api/config）。
@@ -92,22 +93,34 @@ data class SummarizeResponseDto(
 
 /**
  * 番剧放送日程（GET /api/anime-schedule）。
+ *
+ * 与 main 分支 lib/api.ts 的 animeSchedule() 返回结构对齐：
+ * - title / originalTitle：节目中文/原始标题
+ * - premiereDate / premiereEpisodeCount：首播日期与连播话数，用于倒计时推算
+ * - episodes：剧集列表
+ * - sourceUrls：官方来源链接
  */
 @Serializable
 data class AnimeScheduleDto(
-    @SerialName("schedule") val schedule: List<AnimeDay> = emptyList()
+    @SerialName("title") val title: String? = null,
+    @SerialName("originalTitle") val originalTitle: String? = null,
+    @SerialName("premiereDate") val premiereDate: String? = null,
+    @SerialName("premiereEpisodeCount") val premiereEpisodeCount: Int? = null,
+    @SerialName("episodes") val episodes: List<Episode> = emptyList(),
+    @SerialName("sourceUrls") val sourceUrls: List<String> = emptyList()
 )
 
+/**
+ * 单集信息。staff 服务端可能返回 string 或 object，用 JsonElement 兼容。
+ */
 @Serializable
-data class AnimeDay(
-    @SerialName("day") val day: String,
-    @SerialName("anime") val anime: List<AnimeItem> = emptyList()
-)
-
-@Serializable
-data class AnimeItem(
-    @SerialName("title") val title: String,
-    @SerialName("time") val time: String
+data class Episode(
+    @SerialName("number") val number: Int,
+    @SerialName("titleZh") val titleZh: String? = null,
+    @SerialName("titleJa") val titleJa: String? = null,
+    @SerialName("airDate") val airDate: String? = null,
+    @SerialName("status") val status: String? = null,
+    @SerialName("staff") val staff: JsonElement? = null
 )
 
 /**

@@ -145,13 +145,14 @@ class YunoSeekApiTest {
     fun `getAnimeSchedule sends GET to api-anime-schedule`() = runTest {
         server.enqueue(
             MockResponse().setBody(
-                """{"schedule": [{"day": "Monday", "anime": []}]}"""
+                """{"title": "BanG Dream!", "episodes": [{"number": 1}]}"""
             )
         )
 
         val dto = api.getAnimeSchedule()
-        assertThat(dto.schedule).hasSize(1)
-        assertThat(dto.schedule[0].day).isEqualTo("Monday")
+        assertThat(dto.title).isEqualTo("BanG Dream!")
+        assertThat(dto.episodes).hasSize(1)
+        assertThat(dto.episodes[0].number).isEqualTo(1)
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("GET")
