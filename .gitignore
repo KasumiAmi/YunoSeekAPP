@@ -1,59 +1,26 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+# .gitignore
+# Build
+build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
 
-# backups (local-only, organized per-task under backup/)
-backup/
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
 
-# dependencies
-node_modules/
+# Keystore（不提交凭据）
+keystore/keystore.properties
+keystore/*.keystore
+keystore/*.jks
 
-# Expo
-.expo/
-dist/
-web-build/
-expo-env.d.ts
-
-# Native
-.kotlin/
-*.orig.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-*.keystore
-credentials.json
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
+# OS
 .DS_Store
-*.pem
+Thumbs.db
 
-# local env files
-.env*.local
-
-# typescript
-*.tsbuildinfo
-
-# generated native folders
-/ios
-/android
-/.claude
-/.trae
-/.workbuddy
-AGENTS.md
-/memory
-install-bt35.log
-install-ndk27c.log
-install-splash.log
-install-svg.log
-app.json.bak.20260722-2
-CLAUDE.md
-autolinking-err.log
-/web
+# Gradle wrapper jar 提交，其他不提交
+!gradle/wrapper/gradle-wrapper.jar
