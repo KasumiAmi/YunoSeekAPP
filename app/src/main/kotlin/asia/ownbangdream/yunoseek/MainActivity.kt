@@ -22,6 +22,7 @@ import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.i18n.I18n
 import asia.ownbangdream.yunoseek.ui.navigation.AppNavHost
+import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.theme.YunoSeekTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -62,7 +63,8 @@ class MainActivity : ComponentActivity() {
                     var showSplash by remember { mutableStateOf(true) }
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AppNavHost(navController = navController)
+                        val startDestination = if (settings.firstLaunch) Routes.MIGRATION else Routes.CHAT
+                        AppNavHost(navController = navController, startDestination = startDestination)
                         if (showSplash) {
                             asia.ownbangdream.yunoseek.ui.splash.AppSplash(
                                 onFinished = { showSplash = false }

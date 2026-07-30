@@ -19,10 +19,10 @@ import androidx.navigation.compose.composable
  * 其余路由暂用占位 Composable，待后续 Phase 接入。
  */
 @Composable
-fun AppNavHost(navController: NavHostController) {
+fun AppNavHost(navController: NavHostController, startDestination: String = Routes.CHAT) {
     NavHost(
         navController = navController,
-        startDestination = Routes.CHAT
+        startDestination = startDestination
     ) {
         composable(Routes.CHAT) {
             asia.ownbangdream.yunoseek.ui.screens.DevHomeScreen(navController)
@@ -36,7 +36,9 @@ fun AppNavHost(navController: NavHostController) {
         composable(Routes.SCHEDULE) {
             asia.ownbangdream.yunoseek.ui.screens.schedule.ScheduleScreen(navController)
         }
-        composable(Routes.MIGRATION) { Placeholder("MIGRATION (Phase 5.4)") }
+        composable(Routes.MIGRATION) {
+            asia.ownbangdream.yunoseek.ui.screens.migration.MigrationScreen(navController)
+        }
         composable(Routes.SETTINGS) {
             asia.ownbangdream.yunoseek.ui.screens.settings.SettingsScreen(navController)
         }

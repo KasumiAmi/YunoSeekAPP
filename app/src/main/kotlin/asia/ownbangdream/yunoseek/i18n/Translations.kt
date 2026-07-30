@@ -200,6 +200,11 @@ object Translations {
 
         // ── 欢迎语 ────────────────────────────────────────────
         "welcome" to mapOf(Locale.ZH_CN to "嗨！我是YunoSeek", Locale.ZH_HK to "嗨！我是 YunoSeek", Locale.ZH_TW to "嗨！我是 YunoSeek", Locale.JA_JP to "こんにちは！YunoSeek です"),
+        "next" to mapOf(Locale.ZH_CN to "下一步", Locale.ZH_HK to "下一步", Locale.ZH_TW to "下一步", Locale.JA_JP to "次へ"),
+        "skip" to mapOf(Locale.ZH_CN to "跳过", Locale.ZH_HK to "跳過", Locale.ZH_TW to "跳過", Locale.JA_JP to "スキップ"),
+        "migrationWelcomeDesc" to mapOf(Locale.ZH_CN to "检测到这是首次启动，你可以从旧版本引继数据，或直接开始使用", Locale.ZH_HK to "偵測到首次啟動，你可以從舊版本引繼資料，或直接開始使用", Locale.ZH_TW to "偵測到首次啟動，你可以從舊版本引繼資料，或直接開始使用", Locale.JA_JP to "初回起動です。旧バージョンからデータを引き継ぐか、そのまま使い始められます"),
+        "migrationGuideTitle" to mapOf(Locale.ZH_CN to "从旧版本引继", Locale.ZH_HK to "從舊版本引繼", Locale.ZH_TW to "從舊版本引繼", Locale.JA_JP to "旧バージョンから引き継ぐ"),
+        "migrationGuideDesc" to mapOf(Locale.ZH_CN to "请在旧版本中打开设置页面，点击引继码管理，创建引继码后将代码输入下方", Locale.ZH_HK to "請在舊版本中打開設定頁面，點擊引繼碼管理，建立引繼碼後將代碼輸入下方", Locale.ZH_TW to "請在舊版本中打開設定頁面，點擊引繼碼管理，建立引繼碼後將代碼輸入下方", Locale.JA_JP to "旧バージョンで設定を開き、引き継ぎコード管理からコードを作成して下に入力してください"),
         "selfTalkWelcome" to mapOf(Locale.ZH_CN to "我有点讨厌自说自话...", Locale.ZH_HK to "我有點討厭自說自話...", Locale.ZH_TW to "我有點討厭自言自語...", Locale.JA_JP to "独り言は少し嫌いなんだ…"),
     )
 }
