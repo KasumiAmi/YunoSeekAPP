@@ -25,7 +25,7 @@ fun AppNavHost(navController: NavHostController, startDestination: String = Rout
         startDestination = startDestination
     ) {
         composable(Routes.CHAT) {
-            asia.ownbangdream.yunoseek.ui.screens.chat.ChatScreen()
+            asia.ownbangdream.yunoseek.ui.screens.chat.ChatScreen(navController)
         }
         composable(Routes.ABOUT) {
             asia.ownbangdream.yunoseek.ui.screens.about.AboutScreen(navController)

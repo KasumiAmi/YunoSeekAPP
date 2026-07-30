@@ -1,48 +1,88 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.theme.AnimationSpecs
+import coil.compose.AsyncImage
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 fun ConversationList(
     messages: List<MessageEntity>,
     isStreaming: Boolean,
+    profile: Profile?,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
-    val maxWidth = LocalConfiguration.current.screenWidthDp.dp * 0.75f
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val maxWidth = screenWidth * 0.78f
+    val brandColor = profile?.themeColorCompose ?: MaterialTheme.colorScheme.primary
+    val avatarUrl = profile?.avatar
 
     // Only auto-scroll when the user is already near the bottom (not reading history)
     val shouldAutoScroll = remember {
@@ -63,42 +103,58 @@ fun ConversationList(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        // RN: messages have 14dp horizontal padding from screen edge, 4dp vertical margin
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         itemsIndexed(messages, key = { _, m -> m.id }) { index, message ->
-            AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(
+            // flyAndBlur entrance: opacity 0→1, translateY 12px→0, blur 4px→0
+            val progress = remember(message.id) { Animatable(0f) }
+            LaunchedEffect(message.id) {
+                progress.animateTo(
+                    targetValue = 1f,
                     animationSpec = tween(
                         durationMillis = 480,
                         delayMillis = AnimationSpecs.flyAndBlurDelay(index),
-                        easing = FastOutSlowInEasing
+                        easing = CubicBezierEasing(0.07f, 0.85f, 0.4f, 1f)
                     )
-                ) + slideInVertically(
-                    animationSpec = tween(
-                        durationMillis = 480,
-                        delayMillis = AnimationSpecs.flyAndBlurDelay(index),
-                        easing = FastOutSlowInEasing
-                    ),
-                    initialOffsetY = { 24 }
-                )
-            ) {
-                MessageBubble(
-                    message = message,
-                    maxWidth = maxWidth
                 )
             }
+            val p = progress.value
+            val animModifier = Modifier
+                .graphicsLayer {
+                    alpha = p
+                    translationY = (1f - p) * 12f
+                }
+                .then(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && p < 1f) {
+                        Modifier.blur(((1f - p) * 4f).dp)
+                    } else {
+                        Modifier
+                    }
+                )
+
+            MessageBubble(
+                message = message,
+                maxWidth = maxWidth,
+                brandColor = brandColor,
+                avatarUrl = avatarUrl,
+                modifier = animModifier
+            )
         }
 
         if (isStreaming && messages.lastOrNull()?.role == MessageRole.USER) {
             item(key = "thinking-indicator") {
-                Text(
-                    t("thinkingEllipsis"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AssistantAvatar(avatarUrl)
+                    Spacer(Modifier.width(8.dp))
+                    StreamingSpinner(brandColor)
+                }
             }
         }
     }
@@ -107,70 +163,195 @@ fun ConversationList(
 @Composable
 private fun MessageBubble(
     message: MessageEntity,
-    maxWidth: Dp
+    maxWidth: Dp,
+    brandColor: Color,
+    avatarUrl: String?,
+    modifier: Modifier = Modifier
 ) {
     val isUser = message.role == MessageRole.USER
-    val alignment = if (isUser) Alignment.End else Alignment.Start
-    val bgColor = if (isUser) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val fgColor = if (isUser) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val onSurface = MaterialTheme.colorScheme.onSurface
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = alignment
-    ) {
-        // Reasoning section (collapsible in future, plain text for now)
-        message.reasoning?.takeIf { it.isNotBlank() }?.let { reasoning ->
-            Box(
-                modifier = Modifier
-                    .widthIn(max = maxWidth)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(12.dp)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (isUser) {
+            // User: right-aligned column, brand-tinted bubble, asymmetric border radius
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.End
             ) {
-                Column {
-                    Text(
-                        t("deepThought"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        reasoning,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = maxWidth)
+                        .clip(
+                            RoundedCornerShape(
+                                topStart = 18.dp,
+                                topEnd = 18.dp,
+                                bottomEnd = 18.dp,
+                                bottomStart = 6.dp
+                            )
+                        )
+                        .background(brandColor.copy(alpha = 0.14f))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    if (message.content.isBlank() && message.isStreaming) {
+                        StreamingSpinner(brandColor)
+                    } else {
+                        Text(
+                            message.content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = onSurface
+                        )
+                    }
+                }
+                TimestampText(message.createdAt)
+            }
+        } else {
+            // Assistant: Row with avatar + transparent content directly on page background
+            Row(verticalAlignment = Alignment.Top) {
+                AssistantAvatar(avatarUrl)
+                Spacer(Modifier.width(8.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    message.reasoning?.takeIf { it.isNotBlank() }?.let { reasoning ->
+                        ReasoningBox(reasoning)
+                    }
+                    if (message.content.isBlank() && message.isStreaming) {
+                        StreamingSpinner(brandColor)
+                    } else {
+                        Text(
+                            message.content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = onSurface
+                        )
+                    }
+                    TimestampText(message.createdAt)
                 }
             }
         }
+    }
+}
 
-        // Main content bubble
+@Composable
+private fun AssistantAvatar(avatarUrl: String?, size: Dp = 32.dp) {
+    // RN: dark = Color(0x14FFFFFF), light = Color(0x14000000) placeholder behind avatar
+    val isDark = isSystemInDarkTheme()
+    val placeholderColor = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
+    if (avatarUrl != null) {
+        AsyncImage(
+            model = avatarUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(placeholderColor)
+        )
+    } else {
         Box(
             modifier = Modifier
-                .widthIn(max = maxWidth)
-                .clip(RoundedCornerShape(16.dp))
-                .background(bgColor)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .size(size)
+                .clip(CircleShape)
+                .background(placeholderColor)
+        )
+    }
+}
+
+@Composable
+private fun ReasoningBox(reasoning: String) {
+    var expanded by remember { mutableStateOf(true) }
+    Column(modifier = Modifier.padding(bottom = 6.dp)) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .clickable { expanded = !expanded }
+                .padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (message.content.isBlank() && message.isStreaming) {
-                Text(
-                    t("thinkingEllipsis"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = fgColor
-                )
-            } else {
-                Text(
-                    message.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = fgColor
-                )
-            }
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(
+                t("deepThought"),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (expanded) {
+            // border-left: 2dp solid rgba(128,128,128,0.2), padding-left: 8dp
+            Text(
+                reasoning,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .drawBehind {
+                        val stroke = 2.dp.toPx()
+                        drawLine(
+                            color = Color(0.502f, 0.502f, 0.502f, 0.2f),
+                            start = Offset(stroke / 2f, 0f),
+                            end = Offset(stroke / 2f, size.height),
+                            strokeWidth = stroke
+                        )
+                    }
+                    .padding(start = 8.dp)
+            )
         }
     }
+}
+
+@Composable
+private fun StreamingSpinner(brandColor: Color, modifier: Modifier = Modifier) {
+    // RN: 14dp circle, border 2dp brandColor, border-top transparent, rotating 1s linear infinite
+    val transition = rememberInfiniteTransition(label = "spinner")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "spinnerRotation"
+    )
+    Canvas(
+        modifier = modifier
+            .size(14.dp)
+            .graphicsLayer { rotationZ = rotation }
+    ) {
+        val stroke = 2.dp.toPx()
+        val diameter = (size.minDimension - stroke).coerceAtLeast(0f)
+        val topLeft = Offset(
+            (size.width - diameter) / 2f,
+            (size.height - diameter) / 2f
+        )
+        drawArc(
+            color = brandColor,
+            startAngle = -90f,
+            sweepAngle = 270f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = Size(diameter, diameter),
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
+    }
+}
+
+@Composable
+private fun TimestampText(createdAt: Instant) {
+    val formatter = remember {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+            .withZone(ZoneId.systemDefault())
+    }
+    Text(
+        text = formatter.format(createdAt),
+        fontSize = 10.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp, start = 4.dp)
+    )
 }

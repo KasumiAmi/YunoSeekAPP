@@ -52,8 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.components.HamburgerIcon
+import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
 import asia.ownbangdream.yunoseek.ui.profile.profileDisplayName
@@ -63,12 +65,14 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
+    navController: NavHostController,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var profileModalVisible by remember { mutableStateOf(false) }
+    var composerText by remember { mutableStateOf("") }
 
     val profile = uiState.currentProfile
     val brandColor = profile?.themeColorCompose ?: MaterialTheme.colorScheme.primary
@@ -91,7 +95,18 @@ fun ChatScreen(
                 },
                 onPin = viewModel::pinConversation,
                 onArchive = viewModel::archiveConversation,
-                onDelete = viewModel::deleteConversation
+                onDelete = viewModel::deleteConversation,
+                brandColor = brandColor,
+                profileAvatar = profile?.avatar,
+                profileName = profile?.let { profileDisplayName(it) },
+                onSettings = {
+                    scope.launch { drawerState.close() }
+                    navController.navigate(Routes.SETTINGS)
+                },
+                onOpenArchive = {
+                    scope.launch { drawerState.close() }
+                    navController.navigate(Routes.ARCHIVE)
+                }
             )
         }
     ) {
@@ -140,19 +155,28 @@ fun ChatScreen(
                         ConversationList(
                             messages = uiState.messages,
                             isStreaming = uiState.isStreaming,
+                            profile = profile,
                             modifier = Modifier.weight(1f)
                         )
                     }
 
                     // Composer ALWAYS visible at bottom (matches original RN behavior)
                     Composer(
+                        text = composerText,
+                        onTextChange = { composerText = it },
+                        onSend = {
+                            if (composerText.isNotBlank()) {
+                                viewModel.sendMessage(composerText.trim())
+                                composerText = ""
+                            }
+                        },
+                        onStop = viewModel::stopStreaming,
                         isStreaming = uiState.isStreaming,
                         reasoningEnabled = false,
                         webSearchEnabled = false,
-                        onSend = viewModel::sendMessage,
-                        onStop = viewModel::stopStreaming,
                         onToggleReasoning = { },
-                        onToggleWebSearch = { }
+                        onToggleWebSearch = { },
+                        brandColor = brandColor
                     )
                 }
             }
