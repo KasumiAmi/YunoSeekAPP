@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.markdown.MarkdownRenderer
 import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.theme.AnimationSpecs
 import coil.compose.AsyncImage
@@ -195,10 +196,9 @@ private fun MessageBubble(
                     if (message.content.isBlank() && message.isStreaming) {
                         StreamingSpinner(brandColor)
                     } else {
-                        Text(
-                            message.content,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = onSurface
+                        MarkdownRenderer(
+                            content = message.content,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -220,10 +220,9 @@ private fun MessageBubble(
                     if (message.content.isBlank() && message.isStreaming) {
                         StreamingSpinner(brandColor)
                     } else {
-                        Text(
-                            message.content,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = onSurface
+                        MarkdownRenderer(
+                            content = message.content,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     TimestampText(message.createdAt)

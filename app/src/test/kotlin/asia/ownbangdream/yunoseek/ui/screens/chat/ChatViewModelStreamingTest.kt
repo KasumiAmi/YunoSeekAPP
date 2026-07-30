@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -78,8 +79,8 @@ class ChatViewModelStreamingTest {
 
         verify(repo).createMessage("conv-1", MessageRole.USER, "Hi")
         verify(repo).createMessage("conv-1", MessageRole.ASSISTANT, "")
-        verify(repo).appendMessageContent("msg-ai", "Hello")
-        verify(repo).appendMessageContent("msg-ai", " World")
+        // Throttled flush: final content must be persisted via setMessageContent
+        verify(repo, atLeast(1)).setMessageContent("msg-ai", "Hello World")
         verify(repo).updateMessageStreaming("msg-ai", false)
     }
 
@@ -97,7 +98,8 @@ class ChatViewModelStreamingTest {
         vm.sendMessage("Hi")
         advanceUntilIdle()
 
-        verify(repo).appendMessageReasoning("msg-ai", "thinking...")
+        // Throttled flush: final reasoning must be persisted via setMessageReasoning
+        verify(repo, atLeast(1)).setMessageReasoning("msg-ai", "thinking...")
     }
 
     @Test
@@ -156,7 +158,7 @@ class ChatViewModelStreamingTest {
         advanceUntilIdle()
 
         assertThat(vm.uiState.value.isStreaming).isFalse()
-        verify(repo, never()).appendMessageContent(any(), any())
+        verify(repo, never()).setMessageContent(any(), any())
     }
 
     @Test

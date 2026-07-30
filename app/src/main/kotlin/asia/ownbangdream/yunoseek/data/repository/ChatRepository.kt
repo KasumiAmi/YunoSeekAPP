@@ -133,8 +133,16 @@ class ChatRepository(
         messageDao.appendContent(id, delta)
     }
 
+    suspend fun setMessageContent(id: String, content: String) {
+        messageDao.setContent(id, content)
+    }
+
     suspend fun appendMessageReasoning(id: String, delta: String) {
         messageDao.appendReasoning(id, delta)
+    }
+
+    suspend fun setMessageReasoning(id: String, reasoning: String) {
+        messageDao.setReasoning(id, reasoning)
     }
 
     suspend fun setMessageSearchResults(id: String, json: String) {

@@ -185,14 +185,31 @@ class ChatViewModel @Inject constructor(
                 chatRepository.updateMessageStreaming(assistantMsgId, true)
 
                 val assistantContent = StringBuilder()
+                val reasoningContent = StringBuilder()
+                var lastFlushTime = 0L
+                val flushIntervalMs = 100L
+
+                suspend fun flushIfNeeded(force: Boolean) {
+                    val now = System.currentTimeMillis()
+                    if (force || now - lastFlushTime >= flushIntervalMs) {
+                        val aid = assistantMsgId ?: return
+                        chatRepository.setMessageContent(aid, assistantContent.toString())
+                        if (reasoningContent.isNotEmpty()) {
+                            chatRepository.setMessageReasoning(aid, reasoningContent.toString())
+                        }
+                        lastFlushTime = now
+                    }
+                }
+
                 chatRepository.chatStream(request).collect { event ->
                     when (event) {
                         is SseEvent.Delta -> {
                             assistantContent.append(event.content)
-                            chatRepository.appendMessageContent(assistantMsgId, event.content)
+                            flushIfNeeded(force = false)
                         }
                         is SseEvent.ReasoningDelta -> {
-                            chatRepository.appendMessageReasoning(assistantMsgId, event.content)
+                            reasoningContent.append(event.content)
+                            flushIfNeeded(force = false)
                         }
                         is SseEvent.SearchResults -> {
                             chatRepository.setMessageSearchResults(assistantMsgId, event.results)
@@ -208,6 +225,8 @@ class ChatViewModel @Inject constructor(
                         }
                     }
                 }
+                // Final flush to guarantee the last batch is persisted
+                flushIfNeeded(force = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
