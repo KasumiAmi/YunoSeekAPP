@@ -8,21 +8,17 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import asia.ownbangdream.yunoseek.i18n.Locale
+import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * 主题模式（spec 5.3）。
- */
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
-
-/**
- * 语言（spec 5.3）。
- */
-enum class Locale { ZH_CN, ZH_HK, ZH_TW, JA_JP }
-
-/**
  * 性能模式（spec 5.3 / 4.4）。
+ *
+ * `ThemeMode` 与 `Locale` 的权威定义分别在
+ * `asia.ownbangdream.yunoseek.ui.theme.ThemeMode` 与
+ * `asia.ownbangdream.yunoseek.i18n.Locale`，此处复用，避免重复。
  */
 enum class PerformanceMode { GLASS, LITE, AUTO }
 
