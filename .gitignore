@@ -17,10 +17,28 @@ build/
 keystore/keystore.properties
 keystore/*.keystore
 keystore/*.jks
+*.keystore
+
+# Secrets
+credentials.json
+*.env
+.env
+
+# AI/Agent 工具产物（不提交）
+.claude/
+.superpowers/
+.trae/
+.workbuddy/
+CLAUDE.md
+video/
+
+# 工作日志（本地保留，不提交）
+memory/
 
 # OS
 .DS_Store
 Thumbs.db
+*.log
 
 # Gradle wrapper jar 提交，其他不提交
 !gradle/wrapper/gradle-wrapper.jar
