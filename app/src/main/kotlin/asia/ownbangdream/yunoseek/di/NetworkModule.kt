@@ -5,6 +5,7 @@ import android.content.Context
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.remote.NetworkClient
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import asia.ownbangdream.yunoseek.data.repository.ApkUpdateRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -63,5 +64,11 @@ object NetworkModule {
     ): YunoSeekApi {
         // 当前 Phase 用默认 baseUrl；后续可从 SettingsRepository 读取自定义 API 配置
         return NetworkClient.createApiClient(DEFAULT_BASE_URL, client)
+    }
+
+    @Provides
+    @Singleton
+    fun provideApkUpdateRepository(api: YunoSeekApi): ApkUpdateRepository {
+        return ApkUpdateRepository(api)
     }
 }
