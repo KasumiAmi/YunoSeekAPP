@@ -78,11 +78,22 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 // 排除冲突的 annotations-java5（与 annotations 23.0.0 重复）
 configurations.all {
     exclude(group = "org.jetbrains", module = "annotations-java5")
+}
+
+// JUnit 5 platform for unit tests; JUnit 4 (Robolectric) tests run via vintage engine
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 dependencies {
@@ -135,6 +146,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("org.junit.vintage:junit-vintage-engine:5.11.4")
+    testImplementation("org.junit.platform:junit-platform-launcher:1.11.4")
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
