@@ -36,4 +36,13 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE conversation_id = :cid")
     suspend fun getByConversation(cid: String): List<MessageEntity>
+
+    @Query("UPDATE messages SET content = content || :delta WHERE id = :id")
+    suspend fun appendContent(id: String, delta: String)
+
+    @Query("UPDATE messages SET reasoning = COALESCE(reasoning, '') || :delta WHERE id = :id")
+    suspend fun appendReasoning(id: String, delta: String)
+
+    @Query("UPDATE messages SET search_results = :json WHERE id = :id")
+    suspend fun updateSearchResults(id: String, json: String)
 }
