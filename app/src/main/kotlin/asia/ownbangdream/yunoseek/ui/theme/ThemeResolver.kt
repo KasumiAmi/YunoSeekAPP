@@ -24,6 +24,13 @@ enum class ThemeMode {
  */
 object ThemeResolver {
 
+    // User bubble backgrounds (from RN theme.ts)
+    val userBubbleDark = Color(0xFF2D3A2E)
+    val userBubbleLight = Color(0xFFE8F5E9)
+    // Assistant bubble backgrounds (from RN theme.ts)
+    val assistantBubbleDark = Color(0x0FFFFFFF)  // rgba(255,255,255,0.06)
+    val assistantBubbleLight = Color(0x0A000000)  // rgba(0,0,0,0.04)
+
     /**
      * 解析 ColorScheme。
      *
@@ -53,13 +60,13 @@ object ThemeResolver {
                 onPrimaryContainer = Color.White,
                 secondary = hslToColor(hsl.copy(first = (hsl.first + 30f) % 360f, second = 0.4f)),
                 tertiary = hslToColor(hsl.copy(first = (hsl.first + 60f) % 360f, second = 0.4f)),
-                background = Color(0xFF1A1A2E),
-                surface = Color(0xFF1A1A2E),
-                surfaceVariant = Color(0xFF252538),
-                onBackground = Color(0xFFE0E0E0),
-                onSurface = Color(0xFFE0E0E0),
-                onSurfaceVariant = Color(0xFFB0B0B0),
-                error = Color(0xFFCF6679)
+                background = Color(0xFF1D1F24),
+                surface = Color(0xFF1D1F24),
+                surfaceVariant = Color(0xFF1E2128),
+                onBackground = Color(0xFFE8EAED),
+                onSurface = Color(0xFFE8EAED),
+                onSurfaceVariant = Color(0xFF9AA0A6),
+                error = Color(0xFFEF4444)
             )
         } else {
             return lightColorScheme(
@@ -69,13 +76,13 @@ object ThemeResolver {
                 onPrimaryContainer = hslToColor(hsl.copy(second = 0.2f, third = 0.25f)),
                 secondary = hslToColor(hsl.copy(first = (hsl.first + 30f) % 360f, second = 0.6f)),
                 tertiary = hslToColor(hsl.copy(first = (hsl.first + 60f) % 360f, second = 0.6f)),
-                background = Color(0xFFFAFAFA),
-                surface = Color(0xFFFAFAFA),
-                surfaceVariant = Color(0xFFEEEEEE),
+                background = Color(0xFFF5F6F8),
+                surface = Color(0xFFF5F6F8),
+                surfaceVariant = Color(0xFFEBEBED),
                 onBackground = Color(0xFF1A1A2E),
                 onSurface = Color(0xFF1A1A2E),
-                onSurfaceVariant = Color(0xFF555555),
-                error = Color(0xFFB00020)
+                onSurfaceVariant = Color(0xFF6B7280),
+                error = Color(0xFFEF4444)
             )
         }
     }
