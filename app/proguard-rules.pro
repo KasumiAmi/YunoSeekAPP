@@ -20,4 +20,4 @@
 -keep class org.commonmark.** { *; }
 
 # Keep prism4j
--keep class com.squareup.prism4j.** { *; }
+-keep class io.noties.prism4j.** { *; }

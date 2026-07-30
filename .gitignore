@@ -17,7 +17,7 @@ build/
 local.properties
 
 # Keystore（不提交凭据）
-keystore/keystore.properties
+keystore/*.properties
 keystore/*.keystore
 keystore/*.jks
 *.keystore
