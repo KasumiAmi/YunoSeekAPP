@@ -44,7 +44,7 @@ data class Settings(
  * @param context Android Context
  * @param name DataStore 文件名（默认 "settings"，测试可注入唯一名）
  */
-class SettingsRepository(
+open class SettingsRepository(
     private val context: Context,
     private val name: String = "settings"
 ) {
@@ -64,7 +64,7 @@ class SettingsRepository(
         val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
     }
 
-    val settingsFlow: Flow<Settings> = store.data.map { prefs ->
+    open val settingsFlow: Flow<Settings> = store.data.map { prefs ->
         Settings(
             themeMode = prefs[Keys.THEME_MODE]?.let { ThemeMode.valueOf(it) } ?: ThemeMode.SYSTEM,
             locale = prefs[Keys.LOCALE]?.let { Locale.valueOf(it) } ?: Locale.ZH_CN,
@@ -80,49 +80,49 @@ class SettingsRepository(
         )
     }
 
-    suspend fun setThemeMode(value: ThemeMode) {
+    open suspend fun setThemeMode(value: ThemeMode) {
         store.edit { it[Keys.THEME_MODE] = value.name }
     }
 
-    suspend fun setLocale(value: Locale) {
+    open suspend fun setLocale(value: Locale) {
         store.edit { it[Keys.LOCALE] = value.name }
     }
 
-    suspend fun setCurrentProfileKey(value: String) {
+    open suspend fun setCurrentProfileKey(value: String) {
         store.edit { it[Keys.CURRENT_PROFILE_KEY] = value }
     }
 
-    suspend fun setReasoningEnabled(value: Boolean) {
+    open suspend fun setReasoningEnabled(value: Boolean) {
         store.edit { it[Keys.REASONING_ENABLED] = value }
     }
 
-    suspend fun setWebSearchEnabled(value: Boolean) {
+    open suspend fun setWebSearchEnabled(value: Boolean) {
         store.edit { it[Keys.WEB_SEARCH_ENABLED] = value }
     }
 
-    suspend fun setReasoningEffort(value: String) {
+    open suspend fun setReasoningEffort(value: String) {
         store.edit { it[Keys.REASONING_EFFORT] = value }
     }
 
-    suspend fun setPerformanceMode(value: PerformanceMode) {
+    open suspend fun setPerformanceMode(value: PerformanceMode) {
         store.edit { it[Keys.PERFORMANCE_MODE] = value.name }
     }
 
-    suspend fun setHandoffToken(value: String?) {
+    open suspend fun setHandoffToken(value: String?) {
         store.edit {
             if (value == null) it.remove(Keys.HANDOFF_TOKEN)
             else it[Keys.HANDOFF_TOKEN] = value
         }
     }
 
-    suspend fun setAnnouncementSeen(value: String?) {
+    open suspend fun setAnnouncementSeen(value: String?) {
         store.edit {
             if (value == null) it.remove(Keys.ANNOUNCEMENT_SEEN)
             else it[Keys.ANNOUNCEMENT_SEEN] = value
         }
     }
 
-    suspend fun setFirstLaunch(value: Boolean) {
+    open suspend fun setFirstLaunch(value: Boolean) {
         store.edit { it[Keys.FIRST_LAUNCH] = value }
     }
 }
