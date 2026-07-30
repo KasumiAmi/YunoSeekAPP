@@ -34,7 +34,7 @@ fun AppNavHost(navController: NavHostController) {
             asia.ownbangdream.yunoseek.ui.screens.licenses.LicensesScreen(navController)
         }
         composable(Routes.SCHEDULE) {
-            Placeholder("SCHEDULE (Phase 5.3 Task 9 替换)")
+            asia.ownbangdream.yunoseek.ui.screens.schedule.ScheduleScreen(navController)
         }
         composable(Routes.MIGRATION) { Placeholder("MIGRATION (Phase 5.4)") }
         composable(Routes.SETTINGS) { Placeholder("SETTINGS (Phase 5.4)") }
