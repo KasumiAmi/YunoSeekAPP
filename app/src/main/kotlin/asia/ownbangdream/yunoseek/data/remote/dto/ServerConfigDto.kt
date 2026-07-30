@@ -38,20 +38,29 @@ data class ModelHealthItem(
 )
 
 /**
- * 聊天请求（POST /api/chat/stream）。
+ * 聊天请求（POST /api/chat）。
  */
 @Serializable
 data class ChatRequestDto(
-    @SerialName("model") val model: String,
+    @SerialName("model") val model: String = "",
     @SerialName("messages") val messages: List<ChatMessageDto>,
     @SerialName("stream") val stream: Boolean = true,
-    @SerialName("temperature") val temperature: Double? = null
+    @SerialName("temperature") val temperature: Double? = null,
+    @SerialName("reasoning") val reasoning: Boolean? = null,
+    @SerialName("reasoningEffort") val reasoningEffort: String? = null,
+    @SerialName("webSearch") val webSearch: Boolean? = null,
+    @SerialName("profileKey") val profileKey: String? = null,
+    @SerialName("profileName") val profileName: String? = null,
+    @SerialName("locale") val locale: String? = null
 )
 
 @Serializable
 data class ChatMessageDto(
     @SerialName("role") val role: String,
-    @SerialName("content") val content: String
+    @SerialName("content") val content: String,
+    @SerialName("reasoning_content") val reasoningContent: String? = null,
+    @SerialName("profileKey") val profileKey: String? = null,
+    @SerialName("profileName") val profileName: String? = null
 )
 
 /**

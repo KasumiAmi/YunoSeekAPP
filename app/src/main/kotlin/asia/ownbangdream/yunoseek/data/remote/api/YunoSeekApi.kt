@@ -31,7 +31,7 @@ interface YunoSeekApi {
     @GET("api/model-health")
     suspend fun getModelHealth(): ModelHealthDto
 
-    @POST("api/chat/stream")
+    @POST("api/chat")
     suspend fun chatStream(@Body request: ChatRequestDto): ResponseBody
 
     @POST("api/summarize")
