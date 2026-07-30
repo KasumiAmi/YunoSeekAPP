@@ -5,9 +5,14 @@ import androidx.lifecycle.viewModelScope
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
+import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
+import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,5 +121,83 @@ class ChatViewModel @Inject constructor(
         _error.value = null
     }
 
-    // sendMessage and stopStreaming will be added in Task 5
+    fun sendMessage(text: String) {
+        val conversationId = _selectedConversationId.value ?: return
+        if (text.isBlank() || _isStreaming.value) return
+
+        streamJob = viewModelScope.launch {
+            _isStreaming.value = true
+            _error.value = null
+
+            try {
+                chatRepository.createMessage(conversationId, MessageRole.USER, text)
+                chatRepository.updateConversationPreview(conversationId, text.take(100))
+                val assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
+                chatRepository.updateMessageStreaming(assistantMsgId, true)
+
+                val settings = settingsRepository.settingsFlow.first()
+                val history = chatRepository.getMessages(conversationId)
+                val messages = history.map { msg ->
+                    ChatMessageDto(
+                        role = msg.role.name.lowercase(),
+                        content = msg.content,
+                        reasoningContent = msg.reasoning,
+                        profileKey = settings.currentProfileKey,
+                        profileName = null
+                    )
+                }
+                val request = ChatRequestDto(
+                    messages = messages,
+                    reasoning = settings.reasoningEnabled,
+                    reasoningEffort = settings.reasoningEffort,
+                    webSearch = settings.webSearchEnabled,
+                    profileKey = settings.currentProfileKey,
+                    locale = settings.locale.name
+                )
+
+                val assistantContent = StringBuilder()
+                chatRepository.chatStream(request).collect { event ->
+                    when (event) {
+                        is SseEvent.Delta -> {
+                            assistantContent.append(event.content)
+                            chatRepository.appendMessageContent(assistantMsgId, event.content)
+                        }
+                        is SseEvent.ReasoningDelta -> {
+                            chatRepository.appendMessageReasoning(assistantMsgId, event.content)
+                        }
+                        is SseEvent.SearchResults -> {
+                            chatRepository.setMessageSearchResults(assistantMsgId, event.results)
+                        }
+                        is SseEvent.Error -> {
+                            _error.value = event.message
+                        }
+                        is SseEvent.Done -> {
+                            chatRepository.updateConversationPreview(
+                                conversationId,
+                                assistantContent.toString().take(100)
+                            )
+                        }
+                    }
+                }
+                chatRepository.updateMessageStreaming(assistantMsgId, false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _isStreaming.value = false
+            }
+        }
+    }
+
+    fun stopStreaming() {
+        streamJob?.cancel()
+        streamJob = null
+        _isStreaming.value = false
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        streamJob?.cancel()
+    }
 }
