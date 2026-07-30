@@ -2,6 +2,7 @@ package asia.ownbangdream.yunoseek.ui.screens.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
@@ -10,6 +11,9 @@ import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.ui.profile.Profile
+import asia.ownbangdream.yunoseek.ui.profile.Profiles
+import asia.ownbangdream.yunoseek.ui.profile.welcomeTitleForProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -31,7 +35,9 @@ data class ChatUiState(
     val messages: List<MessageEntity> = emptyList(),
     val searchQuery: String = "",
     val isStreaming: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val currentProfile: Profile? = null,
+    val welcomeTitle: String = ""
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,6 +66,9 @@ class ChatViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val settings: StateFlow<Settings> = settingsRepository.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
     val uiState: StateFlow<ChatUiState> = combine(
         conversations,
         _selectedConversationId,
@@ -74,6 +83,12 @@ class ChatViewModel @Inject constructor(
             searchQuery = query,
             isStreaming = streamErr.first,
             error = streamErr.second
+        )
+    }.combine(settings) { state, s ->
+        val profile = Profiles.getByKey(s.currentProfileKey)
+        state.copy(
+            currentProfile = profile,
+            welcomeTitle = profile?.let { welcomeTitleForProfile(it) } ?: ""
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatUiState())
 
@@ -119,6 +134,14 @@ class ChatViewModel @Inject constructor(
 
     fun clearError() {
         _error.value = null
+    }
+
+    fun shuffleProfile() {
+        viewModelScope.launch {
+            val currentKey = settingsRepository.settingsFlow.first().currentProfileKey
+            val newProfile = Profiles.randomProfile(excludeKey = currentKey)
+            settingsRepository.setCurrentProfileKey(newProfile.key)
+        }
     }
 
     fun sendMessage(text: String) {
