@@ -122,7 +122,6 @@ class ChatViewModel @Inject constructor(
     }
 
     fun sendMessage(text: String) {
-        val conversationId = _selectedConversationId.value ?: return
         if (text.isBlank() || _isStreaming.value) return
         _isStreaming.value = true
         _error.value = null
@@ -130,6 +129,12 @@ class ChatViewModel @Inject constructor(
         streamJob = viewModelScope.launch {
             var assistantMsgId: String? = null
             try {
+                // Auto-create conversation if none selected (matches original RN behavior)
+                val conversationId = _selectedConversationId.value
+                    ?: chatRepository.createConversation(
+                        settingsRepository.settingsFlow.first().currentProfileKey
+                    ).also { _selectedConversationId.value = it }
+
                 chatRepository.createMessage(conversationId, MessageRole.USER, text)
                 chatRepository.updateConversationPreview(conversationId, text.take(100))
 

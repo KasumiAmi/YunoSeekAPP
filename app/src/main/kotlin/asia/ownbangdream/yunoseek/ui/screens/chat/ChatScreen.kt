@@ -92,9 +92,9 @@ fun ChatScreen(
                     }
 
                     if (uiState.selectedConversationId == null) {
-                        // Empty state (fills remaining space)
+                        // Empty state (takes remaining space)
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -119,16 +119,18 @@ fun ChatScreen(
                             isStreaming = uiState.isStreaming,
                             modifier = Modifier.weight(1f)
                         )
-                        Composer(
-                            isStreaming = uiState.isStreaming,
-                            reasoningEnabled = false,
-                            webSearchEnabled = false,
-                            onSend = viewModel::sendMessage,
-                            onStop = viewModel::stopStreaming,
-                            onToggleReasoning = { },
-                            onToggleWebSearch = { }
-                        )
                     }
+
+                    // Composer ALWAYS visible at bottom (matches original RN behavior)
+                    Composer(
+                        isStreaming = uiState.isStreaming,
+                        reasoningEnabled = false,
+                        webSearchEnabled = false,
+                        onSend = viewModel::sendMessage,
+                        onStop = viewModel::stopStreaming,
+                        onToggleReasoning = { },
+                        onToggleWebSearch = { }
+                    )
                 }
             }
         }
