@@ -1,0 +1,54 @@
+// app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/navigation/AppNavHost.kt
+package asia.ownbangdream.yunoseek.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+
+/**
+ * 应用导航图（spec 9.1）。
+ *
+ * Phase 5.3：CHAT(DevHome) / ABOUT / LICENSES / SCHEDULE 真实可用；
+ * 其余路由暂用占位 Composable，待后续 Phase 接入。
+ */
+@Composable
+fun AppNavHost(navController: NavHostController) {
+    NavHost(
+        navController = navController,
+        startDestination = Routes.CHAT
+    ) {
+        composable(Routes.CHAT) {
+            asia.ownbangdream.yunoseek.ui.screens.DevHomeScreen(navController)
+        }
+        composable(Routes.ABOUT) {
+            Placeholder("ABOUT (Phase 5.3 Task 6 替换)")
+        }
+        composable(Routes.LICENSES) {
+            Placeholder("LICENSES (Phase 5.3 Task 7 替换)")
+        }
+        composable(Routes.SCHEDULE) {
+            Placeholder("SCHEDULE (Phase 5.3 Task 9 替换)")
+        }
+        composable(Routes.MIGRATION) { Placeholder("MIGRATION (Phase 5.4)") }
+        composable(Routes.SETTINGS) { Placeholder("SETTINGS (Phase 5.4)") }
+        composable(Routes.ARCHIVE) { Placeholder("ARCHIVE (Phase 5.4)") }
+        composable(Routes.HANDOFF) { Placeholder("HANDOFF (Phase 5.4)") }
+    }
+}
+
+@Composable
+private fun Placeholder(label: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
