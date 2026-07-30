@@ -124,16 +124,14 @@ class ChatViewModel @Inject constructor(
     fun sendMessage(text: String) {
         val conversationId = _selectedConversationId.value ?: return
         if (text.isBlank() || _isStreaming.value) return
+        _isStreaming.value = true
+        _error.value = null
 
         streamJob = viewModelScope.launch {
-            _isStreaming.value = true
-            _error.value = null
-
+            var assistantMsgId: String? = null
             try {
                 chatRepository.createMessage(conversationId, MessageRole.USER, text)
                 chatRepository.updateConversationPreview(conversationId, text.take(100))
-                val assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
-                chatRepository.updateMessageStreaming(assistantMsgId, true)
 
                 val settings = settingsRepository.settingsFlow.first()
                 val history = chatRepository.getMessages(conversationId)
@@ -154,6 +152,9 @@ class ChatViewModel @Inject constructor(
                     profileKey = settings.currentProfileKey,
                     locale = settings.locale.name
                 )
+
+                assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
+                chatRepository.updateMessageStreaming(assistantMsgId, true)
 
                 val assistantContent = StringBuilder()
                 chatRepository.chatStream(request).collect { event ->
@@ -179,12 +180,12 @@ class ChatViewModel @Inject constructor(
                         }
                     }
                 }
-                chatRepository.updateMessageStreaming(assistantMsgId, false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _error.value = e.message
+                _error.value = e.message ?: e.toString()
             } finally {
+                assistantMsgId?.let { chatRepository.updateMessageStreaming(it, false) }
                 _isStreaming.value = false
             }
         }

@@ -177,4 +177,26 @@ class ChatViewModelStreamingTest {
         assertThat(vm.uiState.value.isStreaming).isFalse()
         verify(repo).updateMessageStreaming("msg-ai", false)
     }
+
+    @Test
+    fun `sendMessage on chatStream exception clears streaming flag via finally and sets error`() =
+        runTest(dispatcher) {
+            val vm = setupViewModelWithConversation()
+
+            whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+            whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+            whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+            whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+                flow<SseEvent> { throw RuntimeException("stream exploded") }
+            )
+
+            vm.sendMessage("Hi")
+            advanceUntilIdle()
+
+            assertThat(vm.uiState.value.error).isEqualTo("stream exploded")
+            assertThat(vm.uiState.value.isStreaming).isFalse()
+            // finally block must clear the isStreaming column even on exception
+            verify(repo).updateMessageStreaming("msg-ai", true)
+            verify(repo).updateMessageStreaming("msg-ai", false)
+        }
 }
