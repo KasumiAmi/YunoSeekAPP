@@ -63,13 +63,10 @@ class MainActivity : ComponentActivity() {
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         AppNavHost(navController = navController)
-                        // AppSplash 在 Task 4 接入；此处先保留 hook，无 splash 也不阻塞导航
                         if (showSplash) {
-                            // Task 4 替换为 AppSplash(onFinished = { showSplash = false })
-                            androidx.compose.runtime.LaunchedEffect(Unit) {
-                                kotlinx.coroutines.delay(2000)
-                                showSplash = false
-                            }
+                            asia.ownbangdream.yunoseek.ui.splash.AppSplash(
+                                onFinished = { showSplash = false }
+                            )
                         }
                     }
                 }
