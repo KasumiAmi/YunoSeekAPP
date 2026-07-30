@@ -125,8 +125,7 @@ private fun ConversationRow(
         IconButton(onClick = onPin) {
             Icon(
                 if (conversation.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                contentDescription = if (conversation.pinned) t("unpin") else t("pin"),
-                modifier = Modifier
+                contentDescription = if (conversation.pinned) t("unpin") else t("pin")
             )
         }
         IconButton(onClick = onArchive) {
