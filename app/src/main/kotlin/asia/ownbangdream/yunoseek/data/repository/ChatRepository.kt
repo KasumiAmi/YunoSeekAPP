@@ -1,0 +1,286 @@
+// app/src/main/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepository.kt
+package asia.ownbangdream.yunoseek.data.repository
+
+import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import asia.ownbangdream.yunoseek.data.handoff.HandoffConverter
+import asia.ownbangdream.yunoseek.data.handoff.HandoffPayload
+import asia.ownbangdream.yunoseek.data.local.YunoSeekDatabase
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
+import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
+import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
+import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
+import asia.ownbangdream.yunoseek.data.remote.sse.SseParser
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import okhttp3.OkHttpClient
+
+/**
+ * 聊天整合层 Repository（spec 5.2 + 6.1）。
+ *
+ * 职责：
+ * - 会话 CRUD（委托 DAO）
+ * - 消息 CRUD（委托 DAO）
+ * - chatStream：调用 API + SSE 解析 + Flow 发射
+ * - 引继码推送/拉取：Entity ↔ DTO 转换 + API 调用
+ *
+ * @param database Room 数据库
+ * @param settings DataStore 设置仓库
+ * @param api Retrofit API
+ * @param sseClient SSE 专用 OkHttpClient（用于读取 ResponseBody）
+ */
+class ChatRepository(
+    private val database: YunoSeekDatabase,
+    private val settings: SettingsRepository,
+    private val api: YunoSeekApi,
+    private val sseClient: OkHttpClient
+) {
+
+    private val conversationDao get() = database.conversationDao()
+    private val messageDao get() = database.messageDao()
+    private val attachmentDao get() = database.attachmentDao()
+
+    // ===== Conversation 操作 =====
+
+    fun observeActiveConversations(): Flow<List<ConversationEntity>> =
+        conversationDao.observeActive()
+
+    fun observeArchivedConversations(): Flow<List<ConversationEntity>> =
+        conversationDao.observeArchived()
+
+    fun searchConversations(query: String): Flow<List<ConversationEntity>> =
+        conversationDao.search("%$query%")
+
+    suspend fun createConversation(profileKey: String): String {
+        val id = UUID.randomUUID().toString()
+        val now = Instant.now()
+        conversationDao.upsert(
+            ConversationEntity(
+                id = id,
+                title = "New Conversation",
+                profileKey = profileKey,
+                createdAt = now,
+                updatedAt = now,
+                pinned = false,
+                archivedAt = null,
+                lastMessagePreview = null,
+                tokenCount = 0L
+            )
+        )
+        return id
+    }
+
+    suspend fun pinConversation(id: String, pinned: Boolean) {
+        conversationDao.setPinned(id, pinned)
+    }
+
+    suspend fun archiveConversation(id: String) {
+        conversationDao.setArchived(id, Instant.now())
+    }
+
+    suspend fun unarchiveConversation(id: String) {
+        conversationDao.setArchived(id, null)
+    }
+
+    suspend fun deleteConversation(id: String) {
+        conversationDao.deleteById(id)
+    }
+
+    // ===== Message 操作 =====
+
+    fun observeMessages(conversationId: String): Flow<List<MessageEntity>> =
+        messageDao.observeByConversation(conversationId)
+
+    suspend fun createMessage(
+        conversationId: String,
+        role: MessageRole,
+        content: String
+    ): String {
+        val id = UUID.randomUUID().toString()
+        messageDao.upsert(
+            MessageEntity(
+                id = id,
+                conversationId = conversationId,
+                role = role,
+                content = content,
+                reasoning = null,
+                createdAt = Instant.now(),
+                isStreaming = false,
+                searchResults = null
+            )
+        )
+        return id
+    }
+
+    suspend fun updateMessageStreaming(id: String, isStreaming: Boolean) {
+        messageDao.updateStreaming(id, isStreaming)
+    }
+
+    // ===== Chat / SSE =====
+
+    /**
+     * 流式聊天：调用 [YunoSeekApi.chatStream]，读取 ResponseBody，
+     * 通过 [SseParser] 解析为 [SseEvent] 流。
+     *
+     * 在 Flow 取消时自动关闭 ResponseBody。
+     */
+    fun chatStream(request: ChatRequestDto): Flow<SseEvent> = flow {
+        val response = api.chatStream(request)
+        val parser = SseParser()
+        try {
+            // 按块读取，每块累积后交给 parser
+            val source = response.source()
+            while (!source.exhausted()) {
+                val chunk = source.readUtf8()
+                val events = parser.parse(chunk)
+                for (event in events) {
+                    emit(event)
+                }
+            }
+            // flush 末尾未发出的事件（若 buffer 仍有内容）
+            val finalEvents = parser.parse("\n\n")
+            for (event in finalEvents) {
+                emit(event)
+            }
+        } finally {
+            response.close()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    // ===== Handoff =====
+
+    suspend fun setHandoffToken(token: String?) {
+        settings.setHandoffToken(token)
+    }
+
+    /**
+     * 推送引继码：收集所有会话+消息+附件 → HandoffConverter → API。
+     */
+    suspend fun pushHandoff(token: String) {
+        val convList = conversationDao.search("%%").first()
+
+        val messagesMap = mutableMapOf<String, List<MessageEntity>>()
+        val attachmentsMap = mutableMapOf<String, List<AttachmentEntity>>()
+        for (conv in convList) {
+            val msgs = messageDao.getByConversation(conv.id)
+            messagesMap[conv.id] = msgs
+            for (msg in msgs) {
+                attachmentsMap[msg.id] = attachmentDao.getByMessage(msg.id)
+            }
+        }
+
+        val payload = HandoffConverter.toPayload(convList, messagesMap, attachmentsMap)
+        val dto = payloadToDto(payload)
+        api.pushHandoff(token, dto)
+    }
+
+    /**
+     * 拉取引继码：API → DTO → HandoffConverter → 插入数据库。
+     */
+    suspend fun pullHandoff(token: String) {
+        val dto = api.getHandoff(token)
+        val payload = dtoToPayload(dto)
+        val (conversations, messages, attachments) = HandoffConverter.toEntities(payload)
+
+        for (conv in conversations) {
+            conversationDao.upsert(conv)
+        }
+        for (msg in messages) {
+            messageDao.upsert(msg)
+        }
+        for (att in attachments) {
+            attachmentDao.insert(att)
+        }
+    }
+
+    // ===== 内部转换：HandoffPayload <-> HandoffPayloadDto =====
+
+    private fun payloadToDto(payload: HandoffPayload): HandoffPayloadDto {
+        return HandoffPayloadDto(
+            conversations = payload.conversations.map { c ->
+                HandoffConversationDto(
+                    id = c.id,
+                    title = c.title,
+                    profileKey = c.profileKey,
+                    createdAt = c.createdAt,
+                    updatedAt = c.updatedAt,
+                    pinned = c.pinned,
+                    archivedAt = c.archivedAt,
+                    lastMessagePreview = c.lastMessagePreview,
+                    tokenCount = c.tokenCount,
+                    messages = c.messages.map { m ->
+                        HandoffMessageDto(
+                            id = m.id,
+                            role = m.role,
+                            content = m.content,
+                            reasoning = m.reasoning,
+                            createdAt = m.createdAt,
+                            isStreaming = m.isStreaming,
+                            searchResults = m.searchResults,
+                            attachments = m.attachments.map { a ->
+                                HandoffAttachmentDto(
+                                    id = a.id,
+                                    type = a.type,
+                                    base64String = a.base64String,
+                                    fileName = a.fileName,
+                                    mimeType = a.mimeType,
+                                    sizeBytes = a.sizeBytes
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        )
+    }
+
+    private fun dtoToPayload(dto: HandoffPayloadDto): HandoffPayload {
+        return HandoffPayload(
+            conversations = dto.conversations.map { c ->
+                asia.ownbangdream.yunoseek.data.handoff.HandoffConversation(
+                    id = c.id,
+                    title = c.title,
+                    profileKey = c.profileKey,
+                    createdAt = c.createdAt,
+                    updatedAt = c.updatedAt,
+                    pinned = c.pinned,
+                    archivedAt = c.archivedAt,
+                    lastMessagePreview = c.lastMessagePreview,
+                    tokenCount = c.tokenCount,
+                    messages = c.messages.map { m ->
+                        asia.ownbangdream.yunoseek.data.handoff.HandoffMessage(
+                            id = m.id,
+                            role = m.role,
+                            content = m.content,
+                            reasoning = m.reasoning,
+                            createdAt = m.createdAt,
+                            isStreaming = m.isStreaming,
+                            searchResults = m.searchResults,
+                            attachments = m.attachments.map { a ->
+                                asia.ownbangdream.yunoseek.data.handoff.HandoffAttachment(
+                                    id = a.id,
+                                    type = a.type,
+                                    base64String = a.base64String,
+                                    fileName = a.fileName,
+                                    mimeType = a.mimeType,
+                                    sizeBytes = a.sizeBytes
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        )
+    }
+}

@@ -1,0 +1,322 @@
+// app/src/test/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepositoryTest.kt
+package asia.ownbangdream.yunoseek.data.repository
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import asia.ownbangdream.yunoseek.data.local.YunoSeekDatabase
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
+import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffCreateResponseDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
+import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
+import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ChatRepositoryTest {
+
+    private lateinit var database: YunoSeekDatabase
+    private lateinit var settings: SettingsRepository
+    private lateinit var api: FakeApi
+    private lateinit var repo: ChatRepository
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(
+            context,
+            YunoSeekDatabase::class.java
+        ).allowMainThreadQueries().build()
+        settings = SettingsRepository(context, name = "chat_repo_test_${System.nanoTime()}")
+        api = FakeApi()
+        repo = ChatRepository(database, settings, api, OkHttpClient())
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `createConversation inserts new conversation and returns id`(): Unit = runTest {
+        val id = repo.createConversation(profileKey = "yuno")
+        assertThat(id).isNotEmpty()
+
+        val conv = database.conversationDao().getById(id)
+        assertThat(conv).isNotNull
+        assertThat(conv?.profileKey).isEqualTo("yuno")
+    }
+
+    @Test
+    fun `observeActiveConversations returns only active conversations`(): Unit = runTest {
+        repo.createConversation("yuno")
+        val archivedId = repo.createConversation("miyako")
+        repo.archiveConversation(archivedId)
+
+        val active = repo.observeActiveConversations().first()
+        assertThat(active).hasSize(1)
+        assertThat(active[0].profileKey).isEqualTo("yuno")
+    }
+
+    @Test
+    fun `observeArchivedConversations returns only archived`(): Unit = runTest {
+        val id1 = repo.createConversation("yuno")
+        val id2 = repo.createConversation("miyako")
+        repo.archiveConversation(id1)
+
+        val archived = repo.observeArchivedConversations().first()
+        assertThat(archived).hasSize(1)
+        assertThat(archived[0].id).isEqualTo(id1)
+    }
+
+    @Test
+    fun `searchConversations delegates to dao`(): Unit = runTest {
+        repo.createConversation("yuno") // 默认 title 为 "New Conversation"
+        val id = repo.createConversation("yuno")
+        database.conversationDao().upsert(
+            database.conversationDao().getById(id)!!.copy(title = "Kotlin Talk")
+        )
+
+        val results = repo.searchConversations("Kotlin").first()
+        assertThat(results).hasSize(1)
+        assertThat(results[0].title).isEqualTo("Kotlin Talk")
+    }
+
+    @Test
+    fun `pinConversation updates pinned flag`(): Unit = runTest {
+        val id = repo.createConversation("yuno")
+        repo.pinConversation(id, true)
+
+        val conv = database.conversationDao().getById(id)
+        assertThat(conv?.pinned).isTrue()
+    }
+
+    @Test
+    fun `unarchiveConversation clears archivedAt`(): Unit = runTest {
+        val id = repo.createConversation("yuno")
+        repo.archiveConversation(id)
+        repo.unarchiveConversation(id)
+
+        val conv = database.conversationDao().getById(id)
+        assertThat(conv?.archivedAt).isNull()
+    }
+
+    @Test
+    fun `deleteConversation removes conversation and cascades messages`(): Unit = runTest {
+        val id = repo.createConversation("yuno")
+        val msgId = repo.createMessage(id, MessageRole.USER, "Hi")
+        repo.deleteConversation(id)
+
+        assertThat(database.conversationDao().getById(id)).isNull()
+        assertThat(database.messageDao().getById(msgId)).isNull()
+    }
+
+    @Test
+    fun `createMessage inserts new message and returns id`(): Unit = runTest {
+        val cid = repo.createConversation("yuno")
+        val mid = repo.createMessage(cid, MessageRole.USER, "Hello")
+
+        val msg = database.messageDao().getById(mid)
+        assertThat(msg).isNotNull
+        assertThat(msg?.content).isEqualTo("Hello")
+        assertThat(msg?.role).isEqualTo(MessageRole.USER)
+    }
+
+    @Test
+    fun `observeMessages returns messages for conversation`(): Unit = runTest {
+        val cid = repo.createConversation("yuno")
+        repo.createMessage(cid, MessageRole.USER, "Q")
+        repo.createMessage(cid, MessageRole.ASSISTANT, "A")
+
+        val msgs = repo.observeMessages(cid).first()
+        assertThat(msgs).hasSize(2)
+    }
+
+    @Test
+    fun `updateMessageStreaming updates the flag`(): Unit = runTest {
+        val cid = repo.createConversation("yuno")
+        val mid = repo.createMessage(cid, MessageRole.ASSISTANT, "streaming...")
+        repo.updateMessageStreaming(mid, true)
+
+        val msg = database.messageDao().getById(mid)
+        assertThat(msg?.isStreaming).isTrue()
+    }
+
+    @Test
+    fun `chatStream emits Delta events from response body`(): Unit = runTest {
+        api.chatStreamBody = """
+            data: {"choices":[{"delta":{"content":"Hello"}}]}
+
+            data: {"choices":[{"delta":{"content":" world"}}]}
+
+            data: [DONE]
+
+        """.trimIndent().toResponseBody(null)
+
+        val events = repo.chatStream(
+            ChatRequestDto(
+                model = "gpt-4",
+                messages = listOf(ChatMessageDto(role = "user", content = "Hi"))
+            )
+        ).toList()
+
+        assertThat(events).hasSize(3)
+        assertThat(events[0]).isEqualTo(SseEvent.Delta("Hello"))
+        assertThat(events[1]).isEqualTo(SseEvent.Delta(" world"))
+        assertThat(events[2]).isEqualTo(SseEvent.Done)
+    }
+
+    @Test
+    fun `chatStream emits ReasoningDelta for think content`(): Unit = runTest {
+        api.chatStreamBody = """
+            data: {"choices":[{"delta":{"content":"<think>reasoning"}}]}
+
+            data: {"choices":[{"delta":{"content":"</think>answer"}}]}
+
+            data: [DONE]
+
+        """.trimIndent().toResponseBody(null)
+
+        val events = repo.chatStream(
+            ChatRequestDto(
+                model = "gpt-4",
+                messages = listOf(ChatMessageDto(role = "user", content = "Hi"))
+            )
+        ).toList()
+
+        assertThat(events).hasSize(3)
+        assertThat(events[0]).isEqualTo(SseEvent.ReasoningDelta("reasoning"))
+        assertThat(events[1]).isEqualTo(SseEvent.Delta("answer"))
+        assertThat(events[2]).isEqualTo(SseEvent.Done)
+    }
+
+    @Test
+    fun `pushHandoff gathers all data and calls api pushHandoff`(): Unit = runTest {
+        val cid = repo.createConversation("yuno")
+        repo.createMessage(cid, MessageRole.USER, "Hello")
+
+        repo.pushHandoff("tok-123")
+
+        assertThat(api.pushHandoffCalls).hasSize(1)
+        val (token, payload) = api.pushHandoffCalls.last()
+        assertThat(token).isEqualTo("tok-123")
+        assertThat(payload.conversations).hasSize(1)
+        assertThat(payload.conversations[0].messages).hasSize(1)
+    }
+
+    @Test
+    fun `pullHandoff fetches payload and inserts into database`(): Unit = runTest {
+        api.handoffPayload = HandoffPayloadDto(
+            conversations = listOf(
+                HandoffPayloadDtoFixtures.conversationDto(
+                    id = "ext-1",
+                    msgId = "ext-m1",
+                    attId = "ext-a1"
+                )
+            )
+        )
+
+        repo.pullHandoff("tok-456")
+
+        assertThat(api.getHandoffCalls).containsExactly("tok-456")
+        val conv = database.conversationDao().getById("ext-1")
+        assertThat(conv).isNotNull
+        assertThat(conv?.title).isEqualTo("Imported")
+        val msgs = database.messageDao().getByConversation("ext-1")
+        assertThat(msgs).hasSize(1)
+        val atts = database.attachmentDao().getByMessage("ext-m1")
+        assertThat(atts).hasSize(1)
+    }
+
+    @Test
+    fun `setHandoffToken persists token via settings`(): Unit = runTest {
+        repo.setHandoffToken("new-token")
+        val settings = settings.settingsFlow.first()
+        assertThat(settings.handoffToken).isEqualTo("new-token")
+    }
+}
+
+/** 测试用 Fake YunoSeekApi。 */
+private class FakeApi : YunoSeekApi {
+    var chatStreamBody: ResponseBody = "".toResponseBody(null)
+    var handoffPayload: HandoffPayloadDto = HandoffPayloadDto()
+    val pushHandoffCalls = mutableListOf<Pair<String, HandoffPayloadDto>>()
+    val getHandoffCalls = mutableListOf<String>()
+
+    override suspend fun getConfig() = throw NotImplementedError()
+    override suspend fun getModelHealth() = throw NotImplementedError()
+    override suspend fun chatStream(request: ChatRequestDto): ResponseBody = chatStreamBody
+    override suspend fun summarize(request: asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto) =
+        throw NotImplementedError()
+    override suspend fun getHandoff(token: String): HandoffPayloadDto {
+        getHandoffCalls.add(token)
+        return handoffPayload
+    }
+    override suspend fun createHandoff(): HandoffCreateResponseDto =
+        HandoffCreateResponseDto(token = "fake-token")
+    override suspend fun pushHandoff(token: String, payload: HandoffPayloadDto) {
+        pushHandoffCalls.add(token to payload)
+    }
+    override suspend fun getAnimeSchedule() = throw NotImplementedError()
+    override suspend fun checkApkUpdate(versionCode: Int) = throw NotImplementedError()
+    override suspend fun getAnnouncement() = throw NotImplementedError()
+}
+
+/** 测试用 HandoffPayloadDto 构造工具。 */
+private object HandoffPayloadDtoFixtures {
+    fun conversationDto(
+        id: String = "c1",
+        msgId: String = "m1",
+        attId: String = "a1"
+    ) = asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto(
+        id = id,
+        title = "Imported",
+        profileKey = "yuno",
+        createdAt = 1000L,
+        updatedAt = 2000L,
+        pinned = false,
+        archivedAt = null,
+        lastMessagePreview = "preview",
+        tokenCount = 50L,
+        messages = listOf(
+            asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto(
+                id = msgId,
+                role = "USER",
+                content = "Hi",
+                reasoning = null,
+                createdAt = 1500L,
+                isStreaming = false,
+                searchResults = null,
+                attachments = listOf(
+                    asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto(
+                        id = attId,
+                        type = "IMAGE",
+                        base64String = "base64",
+                        fileName = "img.png",
+                        mimeType = "image/png",
+                        sizeBytes = 1024L
+                    )
+                )
+            )
+        )
+    )
+}
