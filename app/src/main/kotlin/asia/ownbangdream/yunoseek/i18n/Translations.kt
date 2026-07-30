@@ -141,6 +141,8 @@ object Translations {
         "handoff" to mapOf(Locale.ZH_CN to "引继码", Locale.ZH_HK to "引繼碼", Locale.ZH_TW to "引繼碼", Locale.JA_JP to "引き継ぎコード"),
         "handoffSync" to mapOf(Locale.ZH_CN to "同步", Locale.ZH_HK to "同步", Locale.ZH_TW to "同步", Locale.JA_JP to "同期"),
         "handoffRestore" to mapOf(Locale.ZH_CN to "恢复", Locale.ZH_HK to "復原", Locale.ZH_TW to "復原", Locale.JA_JP to "復元"),
+        "noHandoffToken" to mapOf(Locale.ZH_CN to "暂无引继码", Locale.ZH_HK to "暫無引繼碼", Locale.ZH_TW to "暫無引繼碼", Locale.JA_JP to "引き継ぎコードがありません"),
+        "createHandoff" to mapOf(Locale.ZH_CN to "创建引继码", Locale.ZH_HK to "建立引繼碼", Locale.ZH_TW to "建立引繼碼", Locale.JA_JP to "引き継ぎコードを作成"),
         "handoffRotate" to mapOf(Locale.ZH_CN to "更换引继码", Locale.ZH_HK to "更換引繼碼", Locale.ZH_TW to "更換引繼碼", Locale.JA_JP to "コードを再発行"),
         "currentHandoff" to mapOf(Locale.ZH_CN to "当前引继码", Locale.ZH_HK to "目前引繼碼", Locale.ZH_TW to "目前引繼碼", Locale.JA_JP to "現在の引き継ぎコード"),
         "restoreFromHandoff" to mapOf(Locale.ZH_CN to "从引继码恢复", Locale.ZH_HK to "從引繼碼復原", Locale.ZH_TW to "從引繼碼復原", Locale.JA_JP to "引き継ぎコードから復元"),

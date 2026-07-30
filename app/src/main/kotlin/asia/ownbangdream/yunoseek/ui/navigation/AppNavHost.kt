@@ -41,7 +41,9 @@ fun AppNavHost(navController: NavHostController) {
             asia.ownbangdream.yunoseek.ui.screens.settings.SettingsScreen(navController)
         }
         composable(Routes.ARCHIVE) { Placeholder("ARCHIVE (Phase 5.4)") }
-        composable(Routes.HANDOFF) { Placeholder("HANDOFF (Phase 5.4)") }
+        composable(Routes.HANDOFF) {
+            asia.ownbangdream.yunoseek.ui.screens.handoff.HandoffScreen(navController)
+        }
     }
 }
 
