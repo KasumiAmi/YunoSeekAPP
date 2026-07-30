@@ -2,6 +2,7 @@
 package asia.ownbangdream.yunoseek.di
 
 import android.content.Context
+import asia.ownbangdream.yunoseek.data.apk.ApkDownloader
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.remote.NetworkClient
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
@@ -11,6 +12,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
@@ -28,6 +30,13 @@ annotation class SseClient
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ShortClient
+
+/**
+ * 标记用于文件下载的 OkHttpClient（无读/写超时，适合大文件下载）。
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class DownloadClient
 
 /**
  * 网络 + DataStore Hilt 模块。
@@ -53,6 +62,15 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    @DownloadClient
+    fun provideDownloadClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.SECONDS)
+        .writeTimeout(0, TimeUnit.SECONDS)
+        .build()
+
+    @Provides
+    @Singleton
     fun provideSettingsRepository(@ApplicationContext context: Context): SettingsRepository {
         return SettingsRepository(context)
     }
@@ -71,4 +89,11 @@ object NetworkModule {
     fun provideApkUpdateRepository(api: YunoSeekApi): ApkUpdateRepository {
         return ApkUpdateRepository(api)
     }
+
+    @Provides
+    @Singleton
+    fun provideApkDownloader(
+        @ApplicationContext context: Context,
+        @DownloadClient client: OkHttpClient
+    ): ApkDownloader = ApkDownloader(context, client)
 }

@@ -4,15 +4,16 @@ package asia.ownbangdream.yunoseek.data.apk
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okio.buffer
 import okio.sink
 import java.io.File
-import javax.inject.Inject
 
 /**
  * APK 下载状态。
@@ -31,25 +32,25 @@ data class DownloadState(
  * 使用 [OkHttpClient] 下载 APK 至 `externalCacheDir/yunoseek-update.apk`，
  * 通过 [StateFlow] 暴露下载进度，完成后通过 [getApkUri] 提供 FileProvider 可分享的 content Uri。
  */
-class ApkDownloader @Inject constructor(
+class ApkDownloader(
     private val context: Context,
     private val client: OkHttpClient
 ) {
     private val _state = MutableStateFlow(DownloadState())
     val state: StateFlow<DownloadState> = _state.asStateFlow()
 
-    suspend fun download(url: String) {
+    suspend fun download(url: String) = withContext(Dispatchers.IO) {
         _state.value = DownloadState()
         try {
             val request = Request.Builder().url(url).build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     _state.value = _state.value.copy(error = "HTTP ${response.code}")
-                    return
+                    return@use
                 }
                 val body = response.body ?: run {
                     _state.value = _state.value.copy(error = "Empty body")
-                    return
+                    return@use
                 }
                 val contentLength = body.contentLength()
                 val totalBytes = if (contentLength > 0) contentLength else 0L
@@ -76,7 +77,7 @@ class ApkDownloader @Inject constructor(
                 }
                 _state.value = _state.value.copy(completed = true)
             }
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             _state.value = _state.value.copy(error = e.localizedMessage ?: e.toString())
         }
     }
