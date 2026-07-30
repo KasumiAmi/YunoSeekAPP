@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -20,12 +19,12 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "asia.ownbangdream.yunoseek"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "asia.ownbangdream.yunoseek"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 7
         versionName = "2.0.0"
 
@@ -79,6 +78,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+// 排除冲突的 annotations-java5（与 annotations 23.0.0 重复）
+configurations.all {
+    exclude(group = "org.jetbrains", module = "annotations-java5")
 }
 
 dependencies {

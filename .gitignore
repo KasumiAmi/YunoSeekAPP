@@ -13,6 +13,9 @@ build/
 .vscode/
 *.swp
 
+# Local config
+local.properties
+
 # Keystore（不提交凭据）
 keystore/keystore.properties
 keystore/*.keystore
