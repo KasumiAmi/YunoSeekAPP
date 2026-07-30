@@ -5,6 +5,8 @@ import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -104,21 +106,7 @@ class YunoSeekApiTest {
     }
 
     @Test
-    fun `getHandoff sends GET to api-handoff-token`() = runTest {
-        server.enqueue(
-            MockResponse().setBody("""{"conversations":[]}""")
-        )
-
-        val dto = api.getHandoff("abc123")
-        assertThat(dto.conversations).isEmpty()
-
-        val request = server.takeRequest()
-        assertThat(request.method).isEqualTo("GET")
-        assertThat(request.path).isEqualTo("/api/handoff/abc123")
-    }
-
-    @Test
-    fun `createHandoff sends POST to api-handoff and returns token`() = runTest {
+    fun `createHandoff sends POST to api-handoff-create and returns token`() = runTest {
         server.enqueue(MockResponse().setBody("""{"token": "new-token"}"""))
 
         val dto = api.createHandoff()
@@ -126,19 +114,37 @@ class YunoSeekApiTest {
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("POST")
-        assertThat(request.path).isEqualTo("/api/handoff")
+        assertThat(request.path).isEqualTo("/api/handoff/create")
     }
 
     @Test
-    fun `pushHandoff sends POST to api-handoff-token-push`() = runTest {
-        server.enqueue(MockResponse().setBody(""))
+    fun `pullHandoff sends POST to api-handoff-pull with token body`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"conversations":[]}"""))
 
-        val payload = HandoffPayloadDto(conversations = emptyList())
-        api.pushHandoff("tok123", payload)
+        val dto = api.pullHandoff(HandoffPullRequestDto(token = "abc123"))
+        assertThat(dto.conversations).isEmpty()
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("POST")
-        assertThat(request.path).isEqualTo("/api/handoff/tok123/push")
+        assertThat(request.path).isEqualTo("/api/handoff/pull")
+        val body = request.body.readUtf8()
+        assertThat(body).contains("\"token\"")
+        assertThat(body).contains("\"abc123\"")
+    }
+
+    @Test
+    fun `pushHandoff sends POST to api-handoff-push with token and snapshot`() = runTest {
+        server.enqueue(MockResponse().setBody(""))
+
+        val payload = HandoffPayloadDto(conversations = emptyList())
+        api.pushHandoff(HandoffPushRequestDto(token = "tok123", snapshot = payload))
+
+        val request = server.takeRequest()
+        assertThat(request.method).isEqualTo("POST")
+        assertThat(request.path).isEqualTo("/api/handoff/push")
+        val body = request.body.readUtf8()
+        assertThat(body).contains("\"token\"")
+        assertThat(body).contains("\"tok123\"")
     }
 
     @Test
@@ -160,26 +166,29 @@ class YunoSeekApiTest {
     }
 
     @Test
-    fun `checkApkUpdate sends GET to api-apk-check with versionCode query`() = runTest {
+    fun `checkApkUpdate sends GET to api-apk-version with current and abi queries`() = runTest {
         server.enqueue(
             MockResponse().setBody(
                 """
                 {
-                    "versionCode": 8,
-                    "versionName": "2.1.0",
-                    "downloadUrl": "https://example.com/a.apk",
-                    "updateMessage": "fix"
+                    "latestVersion": "2.1.0",
+                    "latestVersionCode": 210,
+                    "changelog": "Bug fixes",
+                    "forceUpdate": false
                 }
                 """.trimIndent()
             )
         )
 
-        val dto = api.checkApkUpdate(7)
-        assertThat(dto.versionCode).isEqualTo(8)
+        val dto = api.checkApkUpdate(versionCode = 100, abi = "arm64-v8a")
+        assertThat(dto.latestVersion).isEqualTo("2.1.0")
+        assertThat(dto.latestVersionCode).isEqualTo(210)
+        assertThat(dto.changelog).isEqualTo("Bug fixes")
+        assertThat(dto.forceUpdate).isFalse()
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("GET")
-        assertThat(request.path).isEqualTo("/api/apk/check?versionCode=7")
+        assertThat(request.path).isEqualTo("/api/apk/version?current=100&abi=arm64-v8a")
     }
 
     @Test

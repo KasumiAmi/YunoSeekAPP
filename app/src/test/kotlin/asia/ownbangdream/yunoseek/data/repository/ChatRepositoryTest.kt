@@ -11,6 +11,8 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffCreateResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
@@ -217,10 +219,10 @@ class ChatRepositoryTest {
         repo.pushHandoff("tok-123")
 
         assertThat(api.pushHandoffCalls).hasSize(1)
-        val (token, payload) = api.pushHandoffCalls.last()
-        assertThat(token).isEqualTo("tok-123")
-        assertThat(payload.conversations).hasSize(1)
-        assertThat(payload.conversations[0].messages).hasSize(1)
+        val request = api.pushHandoffCalls.last()
+        assertThat(request.token).isEqualTo("tok-123")
+        assertThat(request.snapshot.conversations).hasSize(1)
+        assertThat(request.snapshot.conversations[0].messages).hasSize(1)
     }
 
     @Test
@@ -237,7 +239,8 @@ class ChatRepositoryTest {
 
         repo.pullHandoff("tok-456")
 
-        assertThat(api.getHandoffCalls).containsExactly("tok-456")
+        assertThat(api.pullHandoffCalls).hasSize(1)
+        assertThat(api.pullHandoffCalls.last().token).isEqualTo("tok-456")
         val conv = database.conversationDao().getById("ext-1")
         assertThat(conv).isNotNull
         assertThat(conv?.title).isEqualTo("Imported")
@@ -259,25 +262,25 @@ class ChatRepositoryTest {
 private class FakeApi : YunoSeekApi {
     var chatStreamBody: ResponseBody = "".toResponseBody(null)
     var handoffPayload: HandoffPayloadDto = HandoffPayloadDto()
-    val pushHandoffCalls = mutableListOf<Pair<String, HandoffPayloadDto>>()
-    val getHandoffCalls = mutableListOf<String>()
+    val pushHandoffCalls = mutableListOf<HandoffPushRequestDto>()
+    val pullHandoffCalls = mutableListOf<HandoffPullRequestDto>()
 
     override suspend fun getConfig() = throw NotImplementedError()
     override suspend fun getModelHealth() = throw NotImplementedError()
     override suspend fun chatStream(request: ChatRequestDto): ResponseBody = chatStreamBody
     override suspend fun summarize(request: asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto) =
         throw NotImplementedError()
-    override suspend fun getHandoff(token: String): HandoffPayloadDto {
-        getHandoffCalls.add(token)
-        return handoffPayload
-    }
     override suspend fun createHandoff(): HandoffCreateResponseDto =
         HandoffCreateResponseDto(token = "fake-token")
-    override suspend fun pushHandoff(token: String, payload: HandoffPayloadDto) {
-        pushHandoffCalls.add(token to payload)
+    override suspend fun pullHandoff(request: HandoffPullRequestDto): HandoffPayloadDto {
+        pullHandoffCalls.add(request)
+        return handoffPayload
+    }
+    override suspend fun pushHandoff(request: HandoffPushRequestDto) {
+        pushHandoffCalls.add(request)
     }
     override suspend fun getAnimeSchedule() = throw NotImplementedError()
-    override suspend fun checkApkUpdate(versionCode: Int) = throw NotImplementedError()
+    override suspend fun checkApkUpdate(versionCode: Int, abi: String) = throw NotImplementedError()
     override suspend fun getAnnouncement() = throw NotImplementedError()
 }
 

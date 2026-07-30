@@ -15,6 +15,8 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.remote.sse.SseParser
 import java.time.Instant
@@ -182,14 +184,14 @@ class ChatRepository(
 
         val payload = HandoffConverter.toPayload(convList, messagesMap, attachmentsMap)
         val dto = payloadToDto(payload)
-        api.pushHandoff(token, dto)
+        api.pushHandoff(HandoffPushRequestDto(token = token, snapshot = dto))
     }
 
     /**
      * 拉取引继码：API → DTO → HandoffConverter → 插入数据库。
      */
     suspend fun pullHandoff(token: String) {
-        val dto = api.getHandoff(token)
+        val dto = api.pullHandoff(HandoffPullRequestDto(token = token))
         val payload = dtoToPayload(dto)
         val (conversations, messages, attachments) = HandoffConverter.toEntities(payload)
 

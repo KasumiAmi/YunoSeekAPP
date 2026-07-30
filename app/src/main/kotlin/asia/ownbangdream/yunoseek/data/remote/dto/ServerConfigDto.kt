@@ -124,14 +124,15 @@ data class Episode(
 )
 
 /**
- * APK 更新检查（GET /api/apk/check）。
+ * APK 更新检查（GET /api/apk/version?current=&abi=）。
+ * 对齐 main 分支 lib/update-check.ts 的服务端响应。
  */
 @Serializable
 data class ApkUpdateDto(
-    @SerialName("versionCode") val versionCode: Int,
-    @SerialName("versionName") val versionName: String,
-    @SerialName("downloadUrl") val downloadUrl: String,
-    @SerialName("updateMessage") val updateMessage: String
+    @SerialName("latestVersion") val latestVersion: String? = null,
+    @SerialName("latestVersionCode") val latestVersionCode: Int? = null,
+    @SerialName("changelog") val changelog: String? = null,
+    @SerialName("forceUpdate") val forceUpdate: Boolean = false
 )
 
 /**

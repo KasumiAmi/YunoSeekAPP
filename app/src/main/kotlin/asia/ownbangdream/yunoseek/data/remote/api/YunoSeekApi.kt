@@ -7,6 +7,8 @@ import asia.ownbangdream.yunoseek.data.remote.dto.ApkUpdateDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffCreateResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ModelHealthDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ServerConfigDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
@@ -35,23 +37,23 @@ interface YunoSeekApi {
     @POST("api/summarize")
     suspend fun summarize(@Body request: SummarizeRequestDto): SummarizeResponseDto
 
-    @GET("api/handoff/{token}")
-    suspend fun getHandoff(@Path("token") token: String): HandoffPayloadDto
-
-    @POST("api/handoff")
+    @POST("api/handoff/create")
     suspend fun createHandoff(): HandoffCreateResponseDto
 
-    @POST("api/handoff/{token}/push")
-    suspend fun pushHandoff(
-        @Path("token") token: String,
-        @Body payload: HandoffPayloadDto
-    ): Unit
+    @POST("api/handoff/pull")
+    suspend fun pullHandoff(@Body request: HandoffPullRequestDto): HandoffPayloadDto
+
+    @POST("api/handoff/push")
+    suspend fun pushHandoff(@Body request: HandoffPushRequestDto): Unit
 
     @GET("api/anime-schedule")
     suspend fun getAnimeSchedule(): AnimeScheduleDto
 
-    @GET("api/apk/check")
-    suspend fun checkApkUpdate(@Query("versionCode") versionCode: Int): ApkUpdateDto
+    @GET("api/apk/version")
+    suspend fun checkApkUpdate(
+        @Query("current") versionCode: Int,
+        @Query("abi") abi: String
+    ): ApkUpdateDto
 
     @GET("api/announcement")
     suspend fun getAnnouncement(): AnnouncementDto

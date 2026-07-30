@@ -246,18 +246,18 @@ class DtoSerializationTest {
     fun `ApkUpdateDto deserializes correctly`() {
         val source = """
         {
-            "versionCode": 8,
-            "versionName": "2.1.0",
-            "downloadUrl": "https://example.com/app.apk",
-            "updateMessage": "Bug fixes"
+            "latestVersion": "2.1.0",
+            "latestVersionCode": 210,
+            "changelog": "Bug fixes",
+            "forceUpdate": false
         }
         """.trimIndent()
 
         val dto = json.decodeFromString<ApkUpdateDto>(source)
-        assertThat(dto.versionCode).isEqualTo(8)
-        assertThat(dto.versionName).isEqualTo("2.1.0")
-        assertThat(dto.downloadUrl).isEqualTo("https://example.com/app.apk")
-        assertThat(dto.updateMessage).isEqualTo("Bug fixes")
+        assertThat(dto.latestVersion).isEqualTo("2.1.0")
+        assertThat(dto.latestVersionCode).isEqualTo(210)
+        assertThat(dto.changelog).isEqualTo("Bug fixes")
+        assertThat(dto.forceUpdate).isFalse()
     }
 
     @Test

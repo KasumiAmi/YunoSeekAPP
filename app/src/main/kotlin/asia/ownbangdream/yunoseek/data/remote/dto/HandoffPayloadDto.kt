@@ -5,7 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * 引继码创建响应（POST /api/handoff）。
+ * 引继码创建响应（POST /api/handoff/create）。
  */
 @Serializable
 data class HandoffCreateResponseDto(
@@ -13,7 +13,7 @@ data class HandoffCreateResponseDto(
 )
 
 /**
- * 引继码负载（GET /api/handoff/{token}、POST /api/handoff/{token}/push）。
+ * 引继码负载（POST /api/handoff/pull 响应、POST /api/handoff/push 请求体的 snapshot 字段）。
  *
  * 注：与 [asia.ownbangdream.yunoseek.data.handoff.HandoffPayload] 同构，
  * 网络层用 DTO 表示，业务层用 HandoffPayload；二者通过 HandoffConverter 互转。
@@ -21,6 +21,25 @@ data class HandoffCreateResponseDto(
 @Serializable
 data class HandoffPayloadDto(
     @SerialName("conversations") val conversations: List<HandoffConversationDto> = emptyList()
+)
+
+/**
+ * pull 请求体（POST /api/handoff/pull）。
+ * snapshot 可选：传入时服务端做双向合并，不传时仅返回服务端数据。
+ */
+@Serializable
+data class HandoffPullRequestDto(
+    @SerialName("token") val token: String,
+    @SerialName("snapshot") val snapshot: HandoffPayloadDto? = null
+)
+
+/**
+ * push 请求体（POST /api/handoff/push）。
+ */
+@Serializable
+data class HandoffPushRequestDto(
+    @SerialName("token") val token: String,
+    @SerialName("snapshot") val snapshot: HandoffPayloadDto
 )
 
 @Serializable
