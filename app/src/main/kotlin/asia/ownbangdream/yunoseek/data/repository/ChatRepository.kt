@@ -129,6 +129,30 @@ class ChatRepository(
         messageDao.updateStreaming(id, isStreaming)
     }
 
+    suspend fun appendMessageContent(id: String, delta: String) {
+        messageDao.appendContent(id, delta)
+    }
+
+    suspend fun appendMessageReasoning(id: String, delta: String) {
+        messageDao.appendReasoning(id, delta)
+    }
+
+    suspend fun setMessageSearchResults(id: String, json: String) {
+        messageDao.updateSearchResults(id, json)
+    }
+
+    suspend fun updateConversationTitle(id: String, title: String) {
+        conversationDao.updateTitle(id, title, Instant.now())
+    }
+
+    suspend fun updateConversationPreview(id: String, preview: String) {
+        conversationDao.updateLastMessagePreview(id, preview, Instant.now())
+    }
+
+    suspend fun getMessages(conversationId: String): List<MessageEntity> {
+        return messageDao.getByConversation(conversationId)
+    }
+
     // ===== Chat / SSE =====
 
     /**
