@@ -1,0 +1,39 @@
+package asia.ownbangdream.yunoseek.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Query
+import androidx.room.Upsert
+import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Message DAO（spec 5.2）。
+ */
+@Dao
+interface MessageDao {
+
+    @Query(
+        """
+        SELECT * FROM messages
+        WHERE conversation_id = :cid
+        ORDER BY created_at ASC
+        """
+    )
+    fun observeByConversation(cid: String): Flow<List<MessageEntity>>
+
+    @Query("UPDATE messages SET is_streaming = :isStreaming WHERE id = :id")
+    suspend fun updateStreaming(id: String, isStreaming: Boolean)
+
+    @Upsert
+    suspend fun upsert(entity: MessageEntity)
+
+    @Delete
+    suspend fun delete(entity: MessageEntity)
+
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun getById(id: String): MessageEntity?
+
+    @Query("SELECT * FROM messages WHERE conversation_id = :cid")
+    suspend fun getByConversation(cid: String): List<MessageEntity>
+}
