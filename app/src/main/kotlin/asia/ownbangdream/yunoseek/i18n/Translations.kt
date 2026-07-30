@@ -124,6 +124,7 @@ object Translations {
         "checkFailed" to mapOf(Locale.ZH_CN to "检查失败", Locale.ZH_HK to "檢查失敗", Locale.ZH_TW to "檢查失敗", Locale.JA_JP to "確認に失敗しました"),
         "downloadFailed" to mapOf(Locale.ZH_CN to "下载失败", Locale.ZH_HK to "下載失敗", Locale.ZH_TW to "下載失敗", Locale.JA_JP to "ダウンロードに失敗しました"),
         "downloadingUpdate" to mapOf(Locale.ZH_CN to "正在下载更新", Locale.ZH_HK to "正在下載更新", Locale.ZH_TW to "正在下載更新", Locale.JA_JP to "アップデートをダウンロード中"),
+        "installing" to mapOf(Locale.ZH_CN to "安装中", Locale.ZH_HK to "安裝中", Locale.ZH_TW to "安裝中", Locale.JA_JP to "インストール中"),
         "androidOnly" to mapOf(Locale.ZH_CN to "仅支持 Android 设备", Locale.ZH_HK to "僅支援 Android 裝置", Locale.ZH_TW to "僅支援 Android 裝置", Locale.JA_JP to "Android 端末のみ対応しています"),
 
         // ── 关于 ──────────────────────────────────────────────
