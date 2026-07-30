@@ -1,0 +1,66 @@
+// app/src/main/kotlin/asia/ownbangdream/yunoseek/di/NetworkModule.kt
+package asia.ownbangdream.yunoseek.di
+
+import android.content.Context
+import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import asia.ownbangdream.yunoseek.data.remote.NetworkClient
+import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Qualifier
+import javax.inject.Singleton
+import okhttp3.OkHttpClient
+
+/**
+ * 标记 SSE 长连接 OkHttpClient。
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SseClient
+
+/**
+ * 标记短超时 OkHttpClient（用于 model-health 等快速请求）。
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ShortClient
+
+/**
+ * 网络 + DataStore Hilt 模块。
+ *
+ * baseUrl 默认值为生产环境地址；可通过 SettingsRepository 自定义 API 配置覆盖（后续 Phase 实现）。
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
+
+    private const val DEFAULT_BASE_URL = "https://api.yunoseek.example.com/"
+
+    @Provides
+    @Singleton
+    @SseClient
+    fun provideSseClient(): OkHttpClient = NetworkClient.createSseClient()
+
+    @Provides
+    @Singleton
+    @ShortClient
+    fun provideShortTimeoutClient(): OkHttpClient = NetworkClient.createShortTimeoutClient()
+
+    @Provides
+    @Singleton
+    fun provideSettingsRepository(@ApplicationContext context: Context): SettingsRepository {
+        return SettingsRepository(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideApi(
+        @SseClient client: OkHttpClient
+    ): YunoSeekApi {
+        // 当前 Phase 用默认 baseUrl；后续可从 SettingsRepository 读取自定义 API 配置
+        return NetworkClient.createApiClient(DEFAULT_BASE_URL, client)
+    }
+}
