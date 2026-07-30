@@ -153,6 +153,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("org.junit.vintage:junit-vintage-engine:5.11.4")
     testImplementation("org.junit.platform:junit-platform-launcher:1.11.4")
+    testImplementation(libs.mockito.kotlin)
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

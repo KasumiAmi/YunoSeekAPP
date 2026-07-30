@@ -166,6 +166,10 @@ class ChatRepository(
         settings.setHandoffToken(token)
     }
 
+    suspend fun createHandoffToken(): String {
+        return api.createHandoff().token
+    }
+
     /**
      * 推送引继码：收集所有会话+消息+附件 → HandoffConverter → API。
      */
