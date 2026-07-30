@@ -1,6 +1,7 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -14,17 +15,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
@@ -40,9 +44,18 @@ fun ConversationList(
     val listState = rememberLazyListState()
     val maxWidth = LocalConfiguration.current.screenWidthDp.dp * 0.75f
 
-    // Auto-scroll to bottom when new messages arrive or streaming
-    LaunchedEffect(messages.size, isStreaming) {
-        if (messages.isNotEmpty()) {
+    // Only auto-scroll when the user is already near the bottom (not reading history)
+    val shouldAutoScroll = remember {
+        derivedStateOf {
+            val lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisibleIndex >= messages.size - 2
+        }
+    }
+
+    // Auto-scroll to bottom when new messages arrive or streaming content grows
+    val lastMessageContentLength = messages.lastOrNull()?.content?.length ?: 0
+    LaunchedEffect(messages.size, isStreaming, lastMessageContentLength) {
+        if (messages.isNotEmpty() && shouldAutoScroll.value) {
             listState.animateScrollToItem(messages.size - 1)
         }
     }
@@ -53,21 +66,20 @@ fun ConversationList(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(messages, key = { it.id }) { message ->
-            val index = messages.indexOf(message)
+        itemsIndexed(messages, key = { _, m -> m.id }) { index, message ->
             AnimatedVisibility(
                 visible = true,
                 enter = fadeIn(
                     animationSpec = tween(
                         durationMillis = 480,
                         delayMillis = AnimationSpecs.flyAndBlurDelay(index),
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
+                        easing = FastOutSlowInEasing
                     )
                 ) + slideInVertically(
                     animationSpec = tween(
                         durationMillis = 480,
                         delayMillis = AnimationSpecs.flyAndBlurDelay(index),
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
+                        easing = FastOutSlowInEasing
                     ),
                     initialOffsetY = { 24 }
                 )
@@ -95,7 +107,7 @@ fun ConversationList(
 @Composable
 private fun MessageBubble(
     message: MessageEntity,
-    maxWidth: androidx.compose.ui.unit.Dp
+    maxWidth: Dp
 ) {
     val isUser = message.role == MessageRole.USER
     val alignment = if (isUser) Alignment.End else Alignment.Start
