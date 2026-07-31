@@ -42,7 +42,7 @@ abstract class YunoSeekDatabase : RoomDatabase() {
                     context.applicationContext,
                     YunoSeekDatabase::class.java,
                     "yunoseek.db"
-                ).build().also { INSTANCE = it }
+                ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
             }
         }
     }

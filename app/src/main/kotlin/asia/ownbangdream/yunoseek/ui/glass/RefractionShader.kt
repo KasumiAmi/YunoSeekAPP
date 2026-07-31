@@ -1,5 +1,6 @@
 package asia.ownbangdream.yunoseek.ui.glass
 
+import androidx.annotation.RequiresApi
 import android.graphics.RuntimeShader
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -24,6 +25,9 @@ uniform float4 tintColor;
 uniform float3 lightDir;
 
 half4 main(float2 fragCoord) {
+    if (resolution.x < 1.0 || resolution.y < 1.0) {
+        return content.eval(fragCoord);
+    }
     float2 uv = fragCoord / resolution;
     float2 center = float2(0.5, 0.5);
     float2 d = uv - center;
@@ -43,7 +47,8 @@ half4 main(float2 fragCoord) {
     half4 color = half4(colorR.r, colorG.g, colorB.b, 1.0);
 
     // 4. 重力高光（方向性 specular）
-    float specular = pow(max(dot(dir, normalize(lightDir)), 0.0), 32.0);
+    float3 dir3 = float3(dir, 0.0);
+    float specular = pow(max(dot(dir3, normalize(lightDir)), 0.0), 32.0);
     color.rgb += half3(specular * specularStrength);
 
     // 5. 主题色 tint：mix(color, tint, tint.a * edgeMask * 0.3)
@@ -60,6 +65,7 @@ half4 main(float2 fragCoord) {
  * 负责创建 [RuntimeShader] 并设置 uniform 参数。
  * 仅在 API 33+ 可用（调用方需先通过 [isRuntimeShaderSupported] 判断）。
  */
+@RequiresApi(33)
 class RefractionShader {
     private val shader: RuntimeShader = RuntimeShader(REFRACTION_AGSL)
 

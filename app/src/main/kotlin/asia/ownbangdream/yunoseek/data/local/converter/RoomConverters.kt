@@ -24,12 +24,12 @@ class RoomConverters {
 
     @TypeConverter
     fun stringToMessageRole(value: String?): MessageRole? =
-        value?.let { MessageRole.valueOf(it) }
+        value?.let { runCatching { MessageRole.valueOf(it) }.getOrNull() }
 
     @TypeConverter
     fun attachmentTypeToString(type: AttachmentType?): String? = type?.name
 
     @TypeConverter
     fun stringToAttachmentType(value: String?): AttachmentType? =
-        value?.let { AttachmentType.valueOf(it) }
+        value?.let { runCatching { AttachmentType.valueOf(it) }.getOrNull() }
 }

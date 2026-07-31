@@ -66,13 +66,13 @@ open class SettingsRepository(
 
     open val settingsFlow: Flow<Settings> = store.data.map { prefs ->
         Settings(
-            themeMode = prefs[Keys.THEME_MODE]?.let { ThemeMode.valueOf(it) } ?: ThemeMode.SYSTEM,
-            locale = prefs[Keys.LOCALE]?.let { Locale.valueOf(it) } ?: Locale.ZH_CN,
+            themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrDefault(ThemeMode.SYSTEM) } ?: ThemeMode.SYSTEM,
+            locale = prefs[Keys.LOCALE]?.let { runCatching { Locale.valueOf(it) }.getOrDefault(Locale.ZH_CN) } ?: Locale.ZH_CN,
             currentProfileKey = prefs[Keys.CURRENT_PROFILE_KEY] ?: "yuno",
             reasoningEnabled = prefs[Keys.REASONING_ENABLED] ?: false,
             webSearchEnabled = prefs[Keys.WEB_SEARCH_ENABLED] ?: false,
             reasoningEffort = prefs[Keys.REASONING_EFFORT] ?: "medium",
-            performanceMode = prefs[Keys.PERFORMANCE_MODE]?.let { PerformanceMode.valueOf(it) }
+            performanceMode = prefs[Keys.PERFORMANCE_MODE]?.let { runCatching { PerformanceMode.valueOf(it) }.getOrDefault(PerformanceMode.GLASS) }
                 ?: PerformanceMode.GLASS,
             handoffToken = prefs[Keys.HANDOFF_TOKEN],
             announcementSeen = prefs[Keys.ANNOUNCEMENT_SEEN],

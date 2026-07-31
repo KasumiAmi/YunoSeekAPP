@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
@@ -33,13 +34,19 @@ fun Modifier.liquidGlass(
             shader.setLightDir()
             true
         }
-        this.graphicsLayer {
-            val renderEffect = RenderEffect
+        val renderEffect = remember(config) {
+            RenderEffect
                 .createRuntimeShaderEffect(shader.asShader(), "content")
                 .asComposeRenderEffect()
-            clip = true
-            this.renderEffect = renderEffect
         }
+        this
+            .onSizeChanged { size ->
+                shader.setResolution(size.width.toFloat(), size.height.toFloat())
+            }
+            .graphicsLayer {
+                clip = true
+                this.renderEffect = renderEffect
+            }
     } else {
         // 降级：Compose blur 平面模糊（API 31+ 原生支持，29-30 由 Compose 处理）
         this.blur(20.dp)

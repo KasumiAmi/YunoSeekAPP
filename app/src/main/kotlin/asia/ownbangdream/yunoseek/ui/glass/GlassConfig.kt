@@ -22,7 +22,7 @@ data class LiquidGlassConfig(
 /**
  * 运行时判断是否支持 AGSL RuntimeShader（API 33+）。
  */
-fun isRuntimeShaderSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2
+fun isRuntimeShaderSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
  * 判断当前是否应启用 AGSL 折射（综合 SDK 版本 + PerformanceMode）。
