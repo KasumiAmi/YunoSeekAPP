@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
+import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 import coil.compose.AsyncImage
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,7 +80,8 @@ fun ConversationSidebar(
     profileName: String?,
     onSettings: () -> Unit,
     onOpenArchive: () -> Unit = {},
-    onOpenWebVersion: () -> Unit = {}
+    onOpenWebVersion: () -> Unit = {},
+    agslEnabled: Boolean = false
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     // RN: width = min(300, screenWidth * 0.8)
@@ -89,6 +92,15 @@ fun ConversationSidebar(
             .fillMaxHeight()
             .width(sidebarWidth)
             .background(MaterialTheme.colorScheme.surface)
+            .liquidGlass(
+                config = LiquidGlassConfig(
+                    distortion = 0.15f,
+                    chromaticAberration = 0.5f,
+                    specularStrength = 0.3f,
+                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                ),
+                agslEnabled = agslEnabled
+            )
     ) {
         // ── Header ───────────────────────────────────────────
         Row(
