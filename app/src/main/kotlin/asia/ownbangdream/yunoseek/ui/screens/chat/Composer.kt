@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
 import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun Composer(
@@ -76,6 +77,7 @@ fun Composer(
     brandColor: Color,
     brandContrast: Color = Color.White,
     modifier: Modifier = Modifier,
+    hazeState: HazeState,
     agslEnabled: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -87,11 +89,12 @@ fun Composer(
         if (isStreaming) sheetVisible = false
     }
 
-    // Card background / border (DeepSeek style, 0.95 alpha).
+    // Card background / border — translucent (alpha 0.3) so the refracted background
+    // pulled in by hazeChild remains visible through the liquid glass layer.
     val cardBg = if (isDark) {
-        Color(0x1E1E24).copy(alpha = 0.95f)
+        Color(0x1E1E24).copy(alpha = 0.3f)
     } else {
-        Color(0xF2FFFFFF)
+        Color(0xFFFFFF).copy(alpha = 0.3f)
     }
     val cardBorder = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
 
@@ -108,6 +111,7 @@ fun Composer(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .liquidGlass(
+                hazeState = hazeState,
                 config = LiquidGlassConfig(
                     distortion = 0.12f,
                     chromaticAberration = 0.4f,

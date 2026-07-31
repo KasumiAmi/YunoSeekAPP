@@ -60,6 +60,7 @@ import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
 import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 import coil.compose.AsyncImage
+import dev.chrisbanes.haze.HazeState
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -81,6 +82,7 @@ fun ConversationSidebar(
     onSettings: () -> Unit,
     onOpenArchive: () -> Unit = {},
     onOpenWebVersion: () -> Unit = {},
+    hazeState: HazeState,
     agslEnabled: Boolean = false
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -91,13 +93,15 @@ fun ConversationSidebar(
         modifier = Modifier
             .fillMaxHeight()
             .width(sidebarWidth)
-            .background(MaterialTheme.colorScheme.surface)
+            // Removed opaque background — tint is now provided by hazeChild via liquidGlass
+            // so the refracted background remains visible through the layer.
             .liquidGlass(
+                hazeState = hazeState,
                 config = LiquidGlassConfig(
                     distortion = 0.15f,
                     chromaticAberration = 0.5f,
                     specularStrength = 0.3f,
-                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
                 ),
                 agslEnabled = agslEnabled
             )

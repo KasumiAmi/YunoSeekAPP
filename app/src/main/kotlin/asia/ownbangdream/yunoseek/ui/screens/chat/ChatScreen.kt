@@ -118,6 +118,7 @@ fun ChatScreen(
                     scope.launch { drawerState.close() }
                     navController.navigate(Routes.ARCHIVE)
                 },
+                hazeState = hazeState,
                 agslEnabled = agslEnabled
             )
         }
@@ -180,26 +181,32 @@ fun ChatScreen(
                         )
                     }
 
-                    // Composer ALWAYS visible at bottom (matches original RN behavior)
-                    Composer(
-                        text = composerText,
-                        onTextChange = { composerText = it },
-                        onSend = {
-                            if (composerText.isNotBlank()) {
-                                viewModel.sendMessage(composerText.trim())
-                                composerText = ""
-                            }
-                        },
-                        onStop = viewModel::stopStreaming,
-                        isStreaming = uiState.isStreaming,
-                        reasoningEnabled = false,
-                        webSearchEnabled = false,
-                        onToggleReasoning = { },
-                        onToggleWebSearch = { },
-                        brandColor = brandColor,
-                        agslEnabled = agslEnabled
-                    )
+                    // Bottom spacer so the last message is not hidden behind the Composer overlay
+                    Spacer(Modifier.height(80.dp))
                 }
+
+                // Composer as Box overlay floating at bottom center — sits above the haze source
+                // so its graphicsLayer can refract the background pulled in by hazeChild.
+                Composer(
+                    text = composerText,
+                    onTextChange = { composerText = it },
+                    onSend = {
+                        if (composerText.isNotBlank()) {
+                            viewModel.sendMessage(composerText.trim())
+                            composerText = ""
+                        }
+                    },
+                    onStop = viewModel::stopStreaming,
+                    isStreaming = uiState.isStreaming,
+                    reasoningEnabled = false,
+                    webSearchEnabled = false,
+                    onToggleReasoning = { },
+                    onToggleWebSearch = { },
+                    brandColor = brandColor,
+                    hazeState = hazeState,
+                    agslEnabled = agslEnabled,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
     }
