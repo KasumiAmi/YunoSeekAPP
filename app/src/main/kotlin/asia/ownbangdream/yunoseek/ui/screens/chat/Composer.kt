@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
+import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 
 @Composable
 fun Composer(
@@ -73,7 +75,8 @@ fun Composer(
     onToggleWebSearch: () -> Unit,
     brandColor: Color,
     brandContrast: Color = Color.White,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    agslEnabled: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val haptic = LocalHapticFeedback.current
@@ -100,7 +103,20 @@ fun Composer(
     }
     val sheetBorder = cardBorder
 
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .liquidGlass(
+                config = LiquidGlassConfig(
+                    distortion = 0.12f,
+                    chromaticAberration = 0.4f,
+                    specularStrength = 0.25f,
+                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                ),
+                agslEnabled = agslEnabled
+            )
+    ) {
         // ----- Input card -----
         Box(
             modifier = Modifier
