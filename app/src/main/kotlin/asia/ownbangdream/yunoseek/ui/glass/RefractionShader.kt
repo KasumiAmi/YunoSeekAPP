@@ -36,9 +36,9 @@ half4 main(float2 fragCoord) {
     // 1. 边缘渐变遮罩：中心透明（0），边缘强（1）
     float edgeMask = smoothstep(0.3, 0.5, dist);
 
-    // 2. UV 偏移（折射位移）：方向性畸变
+    // 2. UV 偏移（折射位移）：转换为像素坐标，让偏移可见
     float2 dir = length(d) > 0.0001 ? normalize(d) : float2(0.0, 0.0);
-    float2 offset = dir * distortion * edgeMask * 0.02;
+    float2 offset = dir * distortion * edgeMask * resolution.y * 0.15;
 
     // 3. 色差：R/B 通道分离偏移，强化透镜感
     half4 colorR = content.eval(fragCoord + offset * chromaticAberration);
@@ -46,10 +46,10 @@ half4 main(float2 fragCoord) {
     half4 colorB = content.eval(fragCoord - offset * chromaticAberration);
     half4 color = half4(colorR.r, colorG.g, colorB.b, 1.0);
 
-    // 4. 重力高光（方向性 specular）
+    // 4. 重力高光（方向性 specular）：降低指数增强可见度
     float3 dir3 = float3(dir, 0.0);
-    float specular = pow(max(dot(dir3, normalize(lightDir)), 0.0), 32.0);
-    color.rgb += half3(specular * specularStrength);
+    float specular = pow(max(dot(dir3, normalize(lightDir)), 0.0), 12.0);
+    color.rgb += half3(specular * specularStrength * 2.5);
 
     // 5. 主题色 tint：mix(color, tint, tint.a * edgeMask * 0.3)
     float tintAmount = tintColor.a * edgeMask * 0.3;
