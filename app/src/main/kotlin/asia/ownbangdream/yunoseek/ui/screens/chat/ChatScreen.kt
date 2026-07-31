@@ -60,6 +60,11 @@ import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
 import asia.ownbangdream.yunoseek.ui.profile.profileDisplayName
 import coil.compose.AsyncImage
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +74,7 @@ fun ChatScreen(
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val hazeState = remember { HazeState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var profileModalVisible by remember { mutableStateOf(false) }
@@ -113,6 +119,13 @@ fun ChatScreen(
         Scaffold(
             topBar = {
                 ChatTopBar(
+                    modifier = Modifier.hazeChild(
+                        state = hazeState,
+                        style = HazeStyle(
+                            blurRadius = 20.dp,
+                            tint = HazeTint(MaterialTheme.colorScheme.surface)
+                        )
+                    ),
                     hasConversation = uiState.selectedConversationId != null,
                     profile = profile,
                     brandColor = brandColor,
@@ -127,6 +140,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .haze(state = hazeState)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Error banner (clickable to dismiss)
@@ -196,6 +210,7 @@ fun ChatScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatTopBar(
+    modifier: Modifier = Modifier,
     hasConversation: Boolean,
     profile: Profile?,
     brandColor: Color,
@@ -205,6 +220,7 @@ private fun ChatTopBar(
     onProfileClick: () -> Unit
 ) {
     TopAppBar(
+        modifier = modifier,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent
         ),
