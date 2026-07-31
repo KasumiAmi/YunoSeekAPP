@@ -1,5 +1,6 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
+import android.os.Build
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -53,8 +54,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.components.HamburgerIcon
+import asia.ownbangdream.yunoseek.ui.glass.isAgslEnabled
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
@@ -75,6 +78,8 @@ fun ChatScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val hazeState = remember { HazeState() }
+    val performanceMode: PerformanceMode = uiState.performanceMode
+    val agslEnabled = isAgslEnabled(Build.VERSION.SDK_INT, performanceMode)
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var profileModalVisible by remember { mutableStateOf(false) }
@@ -112,7 +117,8 @@ fun ChatScreen(
                 onOpenArchive = {
                     scope.launch { drawerState.close() }
                     navController.navigate(Routes.ARCHIVE)
-                }
+                },
+                agslEnabled = agslEnabled
             )
         }
     ) {
@@ -190,7 +196,8 @@ fun ChatScreen(
                         webSearchEnabled = false,
                         onToggleReasoning = { },
                         onToggleWebSearch = { },
-                        brandColor = brandColor
+                        brandColor = brandColor,
+                        agslEnabled = agslEnabled
                     )
                 }
             }

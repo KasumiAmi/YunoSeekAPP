@@ -2,6 +2,7 @@ package asia.ownbangdream.yunoseek.ui.screens.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
@@ -37,7 +38,8 @@ data class ChatUiState(
     val isStreaming: Boolean = false,
     val error: String? = null,
     val currentProfile: Profile? = null,
-    val welcomeTitle: String = ""
+    val welcomeTitle: String = "",
+    val performanceMode: PerformanceMode = PerformanceMode.GLASS
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -88,7 +90,8 @@ class ChatViewModel @Inject constructor(
         val profile = Profiles.getByKey(s.currentProfileKey)
         state.copy(
             currentProfile = profile,
-            welcomeTitle = profile?.let { welcomeTitleForProfile(it) } ?: ""
+            welcomeTitle = profile?.let { welcomeTitleForProfile(it) } ?: "",
+            performanceMode = s.performanceMode
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatUiState())
 
