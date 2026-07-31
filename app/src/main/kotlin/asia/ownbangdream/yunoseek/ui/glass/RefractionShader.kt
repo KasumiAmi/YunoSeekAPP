@@ -33,12 +33,12 @@ half4 main(float2 fragCoord) {
     float2 d = uv - center;
     float dist = length(abs(d) / center);
 
-    // 1. 边缘渐变遮罩：中心透明（0），边缘强（1）
-    float edgeMask = smoothstep(0.3, 0.5, dist);
+    // 1. 边缘渐变遮罩：扩大折射范围（0.1-0.6），让更多区域有折射
+    float edgeMask = smoothstep(0.1, 0.6, dist);
 
-    // 2. UV 偏移（折射位移）：转换为像素坐标，让偏移可见
+    // 2. UV 偏移（折射位移）：转换为像素坐标，增大系数让偏移明显
     float2 dir = length(d) > 0.0001 ? normalize(d) : float2(0.0, 0.0);
-    float2 offset = dir * distortion * edgeMask * resolution.y * 0.15;
+    float2 offset = dir * distortion * edgeMask * resolution.y * 0.25;
 
     // 3. 色差：R/B 通道分离偏移，强化透镜感
     half4 colorR = content.eval(fragCoord + offset * chromaticAberration);

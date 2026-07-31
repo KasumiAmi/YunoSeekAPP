@@ -51,14 +51,14 @@ fun Modifier.liquidGlass(
                 .createRuntimeShaderEffect(shader.asShader(), "content")
                 .asComposeRenderEffect()
         }
-        // 1. 先用 hazeChild 把背景内容画进 layer（半透明 tint，让折射后的背景可见）
+        // 1. 先用 hazeChild 把背景内容画进 layer（极轻 blur，保持背景清晰供折射）
         // 2. 再用 graphicsLayer 应用 RenderEffect 折射 layer 内容
-        // 注意：hazeChild 必须在 graphicsLayer 之前应用
+        // 注意：hazeChild 必须在 graphicsLayer 之前应用；blurRadius 极小以突出折射质感
         this
             .hazeChild(
                 state = hazeState,
                 style = HazeStyle(
-                    blurRadius = 8.dp,
+                    blurRadius = 1.dp,
                     tint = HazeTint(tintColor)
                 )
             )

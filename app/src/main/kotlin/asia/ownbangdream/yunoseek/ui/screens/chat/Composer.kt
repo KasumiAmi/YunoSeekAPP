@@ -113,10 +113,10 @@ fun Composer(
             .liquidGlass(
                 hazeState = hazeState,
                 config = LiquidGlassConfig(
-                    distortion = 0.12f,
-                    chromaticAberration = 0.4f,
-                    specularStrength = 0.25f,
-                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                    distortion = 0.3f,
+                    chromaticAberration = 1.2f,
+                    specularStrength = 0.8f,
+                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
                 ),
                 agslEnabled = agslEnabled
             )

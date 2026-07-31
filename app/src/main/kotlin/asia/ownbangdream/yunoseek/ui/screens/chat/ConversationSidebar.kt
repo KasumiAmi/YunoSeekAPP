@@ -98,9 +98,9 @@ fun ConversationSidebar(
             .liquidGlass(
                 hazeState = hazeState,
                 config = LiquidGlassConfig(
-                    distortion = 0.15f,
-                    chromaticAberration = 0.5f,
-                    specularStrength = 0.3f,
+                    distortion = 0.3f,
+                    chromaticAberration = 1.2f,
+                    specularStrength = 0.8f,
                     tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
                 ),
                 agslEnabled = agslEnabled
