@@ -102,14 +102,6 @@ fun Composer(
     }
     val cardBorder = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
 
-    // Attachment sheet uses the same style as the card but at 0.92 alpha.
-    val sheetBg = if (isDark) {
-        Color(0x1E1E24).copy(alpha = 0.92f)
-    } else {
-        Color(0xFFFFFF).copy(alpha = 0.92f)
-    }
-    val sheetBorder = cardBorder
-
     val cardShape = RoundedCornerShape(20.dp)
 
     val cardModifier = if (agslEnabled) {
@@ -144,14 +136,14 @@ fun Composer(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .then(cardModifier)
+            .border(1.5.dp, cardBorder, cardShape)
     ) {
         // ----- Input card -----
-        // liquidGlass 在外层 Column 提供折射背景；内层 Box 只做 clip+border+padding，不叠 shadow/background
+        // liquidGlass 在外层 Column 提供折射背景；border 也由外层 Column 统一绘制（避免与附件菜单形成双线）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .border(1.5.dp, cardBorder, cardShape)
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)
         ) {
             Column {
@@ -326,9 +318,6 @@ fun Composer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(sheetBg)
-                    .border(1.dp, sheetBorder, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
