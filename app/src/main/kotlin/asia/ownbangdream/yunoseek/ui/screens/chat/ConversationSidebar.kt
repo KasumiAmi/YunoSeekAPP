@@ -60,8 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.i18n.t
-import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
-import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
+import asia.ownbangdream.yunoseek.ui.glass.blurGlass
 import coil.compose.AsyncImage
 import java.time.LocalDate
 import java.time.ZoneId
@@ -85,7 +84,6 @@ fun ConversationSidebar(
     onOpenArchive: () -> Unit = {},
     onOpenWebVersion: () -> Unit = {},
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
-    agslEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -96,31 +94,17 @@ fun ConversationSidebar(
     val sidebarShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
     val sidebarBorder = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
 
-    // 与 Composer/胶囊同款 liquidGlass：agslEnabled 时折射+模糊，否则半透明背景色 fallback
-    val glassModifier = if (agslEnabled) {
-        Modifier
-            .shadow(2.dp, sidebarShape)
-            .liquidGlass(
-                backdrop = backdrop,
-                shape = sidebarShape,
-                config = LiquidGlassConfig(
-                    refractionHeight = 20.dp,
-                    refractionAmount = 16.dp,
-                    blurRadius = 4.dp,
-                    depthEffect = false,
-                    chromaticAberration = 0f,
-                ),
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-            )
-            .clip(sidebarShape)
-            .border(1.5.dp, sidebarBorder, sidebarShape)
-    } else {
-        Modifier
-            .shadow(2.dp, sidebarShape)
-            .clip(sidebarShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
-            .border(1.5.dp, sidebarBorder, sidebarShape)
-    }
+    // Sidebar 永远 blur-only（液态玻璃折射在抽屉全高面板不美观）
+    val glassModifier = Modifier
+        .shadow(2.dp, sidebarShape)
+        .blurGlass(
+            backdrop = backdrop,
+            shape = sidebarShape,
+            blurRadius = 8.dp,
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+        )
+        .clip(sidebarShape)
+        .border(1.5.dp, sidebarBorder, sidebarShape)
 
     Column(
         modifier = modifier

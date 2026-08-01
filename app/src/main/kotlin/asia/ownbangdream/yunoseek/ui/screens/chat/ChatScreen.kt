@@ -69,6 +69,7 @@ import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.components.HamburgerIcon
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
+import asia.ownbangdream.yunoseek.ui.glass.blurGlass
 import asia.ownbangdream.yunoseek.ui.glass.isAgslEnabled
 import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
@@ -278,7 +279,6 @@ fun ChatScreen(
                         navController.navigate(Routes.ARCHIVE)
                     },
                     backdrop = backdrop,
-                    agslEnabled = agslEnabled,
                     modifier = Modifier.fillMaxHeight()
                 )
                 // Tap-to-close scrim on the remaining width
@@ -340,8 +340,12 @@ private fun ChatTopBar(
     } else {
         Modifier
             .shadow(2.dp, capsuleShape)
-            .clip(capsuleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.75f else 0.85f))
+            .blurGlass(
+                backdrop = backdrop,
+                shape = capsuleShape,
+                blurRadius = 8.dp,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+            )
             .border(1.5.dp, capsuleBorder, capsuleShape)
     }
 
