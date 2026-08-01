@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.glass.InnerShadow
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
+import asia.ownbangdream.yunoseek.ui.glass.blurGlass
 import asia.ownbangdream.yunoseek.ui.glass.innerShadow
 import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 
@@ -80,6 +81,7 @@ fun Composer(
     brandColor: Color,
     brandContrast: Color = Color.White,
     modifier: Modifier = Modifier,
+    agslEnabled: Boolean,
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -110,10 +112,8 @@ fun Composer(
 
     val cardShape = RoundedCornerShape(20.dp)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+    val cardModifier = if (agslEnabled) {
+        Modifier
             .shadow(2.dp, cardShape)
             // miuix drawBackdrop + SDF lens 折射：背景内容在同一上下文被折射
             .liquidGlass(
@@ -128,6 +128,22 @@ fun Composer(
                 ),
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
             )
+    } else {
+        Modifier
+            .shadow(2.dp, cardShape)
+            .blurGlass(
+                backdrop = backdrop,
+                shape = cardShape,
+                blurRadius = 8.dp,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+            )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .then(cardModifier)
     ) {
         // ----- Input card -----
         // liquidGlass 在外层 Column 提供折射背景；内层 Box 只做 clip+border+padding，不叠 shadow/background

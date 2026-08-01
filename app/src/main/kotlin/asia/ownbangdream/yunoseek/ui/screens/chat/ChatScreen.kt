@@ -222,6 +222,7 @@ fun ChatScreen(
             onToggleReasoning = { viewModel.toggleReasoning() },
             onToggleWebSearch = { viewModel.toggleWebSearch() },
             brandColor = brandColor,
+            agslEnabled = agslEnabled,
             backdrop = backdrop,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
