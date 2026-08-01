@@ -29,8 +29,8 @@ fun isRuntimeShaderSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION
 /**
  * 判断当前是否应启用 AGSL 折射（综合液态玻璃开关 + SDK 版本）。
  *
- * - 液态玻璃开关关闭：始终禁用（降级为高斯模糊）
- * - 液态玻璃开关开启：API 33+ 启用 AGSL 折射，API < 33 降级为高斯模糊（无折射）
+ * - 液态玻璃开关关闭：始终禁用（降级为 miuix blur-only，无折射，调用方用 Modifier.blurGlass）
+ * - 液态玻璃开关开启：API 33+ 启用 AGSL 折射，API < 33 降级为 blur-only（无折射）
  */
 fun isAgslEnabled(sdk: Int, liquidGlassEnabled: Boolean): Boolean {
     if (!liquidGlassEnabled) return false
