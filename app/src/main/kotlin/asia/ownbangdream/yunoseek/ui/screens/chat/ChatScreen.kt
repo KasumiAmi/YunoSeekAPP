@@ -1,7 +1,12 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
-import androidx.activity.compose.PredictiveBackHandler
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,12 +72,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
+import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
+import asia.ownbangdream.yunoseek.data.attachment.ImageAttachmentLoader
+import asia.ownbangdream.yunoseek.i18n.I18n
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.components.AnnouncementBanner
@@ -91,9 +101,12 @@ import coil.transition.CrossfadeTransition
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,8 +126,71 @@ fun ChatScreen(
     val scrimInteractionSource = remember { MutableInteractionSource() }
     var profileModalVisible by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
+    var pendingAttachments by remember { mutableStateOf(emptyList<AttachmentDraft>()) }
     var streamNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val attachmentScope = rememberCoroutineScope()
+
+    fun appendAttachment(draft: AttachmentDraft?) {
+        if (draft == null) {
+            Toast.makeText(context, I18n.t("attachmentLoadFailed"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (pendingAttachments.size >= ImageAttachmentLoader.MAX_ATTACHMENTS) {
+            Toast.makeText(context, I18n.t("attachmentLimit"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (pendingAttachments.none { it.id == draft.id }) {
+            pendingAttachments = pendingAttachments + draft
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            attachmentScope.launch {
+                try {
+                    val draft = withContext(Dispatchers.Default) {
+                        ImageAttachmentLoader.fromBitmap(bitmap)
+                    }
+                    appendAttachment(draft)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    appendAttachment(null)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) cameraLauncher.launch(null)
+        else Toast.makeText(context, I18n.t("cameraPermissionHint"), Toast.LENGTH_SHORT).show()
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            attachmentScope.launch {
+                appendAttachment(ImageAttachmentLoader.fromUri(context, uri))
+            }
+        }
+    }
+
+    fun openCamera() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            cameraLauncher.launch(null)
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
 
     // Announcement polling is tied to the visible ChatScreen lifecycle. This
     // avoids keeping a timer alive after navigation while the ViewModel still
@@ -344,9 +420,10 @@ fun ChatScreen(
             text = composerText,
             onTextChange = { composerText = it },
             onSend = {
-                if (composerText.isNotBlank()) {
-                    viewModel.sendMessage(composerText.trim())
+                if (composerText.isNotBlank() || pendingAttachments.isNotEmpty()) {
+                    viewModel.sendMessage(composerText.trim(), pendingAttachments)
                     composerText = ""
+                    pendingAttachments = emptyList()
                 }
             },
             onStop = viewModel::stopStreaming,
@@ -359,6 +436,12 @@ fun ChatScreen(
             agslEnabled = agslEnabled,
             backdrop = backdrop,
             backdropEnabled = backdropEnabled,
+            attachments = pendingAttachments,
+            onRemoveAttachment = { id ->
+                pendingAttachments = pendingAttachments.filterNot { it.id == id }
+            },
+            onOpenCamera = ::openCamera,
+            onOpenGallery = { galleryLauncher.launch("image/*") },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .then(

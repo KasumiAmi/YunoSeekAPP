@@ -4,7 +4,7 @@
 
 **Goal:** Add a complete image-only attachment flow to the Compose chat screen without changing the server API endpoints or touching main.
 
-**Architecture:** Normalize gallery/camera images into immutable AttachmentDraft values, encode text-plus-image messages as JsonElement content parts, and persist attachments through a Room relation attached to MessageEntity as an ignored UI field. ChatScreen owns Activity Result launchers; Composer owns the sheet and draft thumbnails; ConversationList renders persisted thumbnails.
+**Architecture:** Normalize gallery/camera images into immutable AttachmentDraft values, encode text-plus-image messages as JsonElement content parts, and persist attachments through a Room `MessageWithAttachments` relation. `MessageEntity` remains a pure Room row; repository relation APIs provide attachment-aware reads. ChatScreen owns Activity Result launchers; Composer owns the sheet and draft thumbnails; ConversationList renders persisted thumbnails.
 
 **Tech Stack:** Kotlin, Jetpack Compose Material 3, Android Activity Result APIs, Room @Relation, Kotlinx Serialization JsonElement, Coil, JUnit 5, AssertJ, Robolectric, Gradle Android unit tests, ADB.
 
@@ -125,7 +125,6 @@ Expected result: compilation fails because JsonElement content and ChatMessageCo
 
 **Files:**
 - Create: app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/entity/MessageWithAttachments.kt
-- Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/entity/MessageEntity.kt
 - Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/dao/MessageDao.kt
 - Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepository.kt
 - Create: app/src/test/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepositoryAttachmentTest.kt
@@ -139,8 +138,6 @@ data class MessageWithAttachments(
     val attachments: List<AttachmentEntity>
 )
 
-@Ignore val attachments: List<AttachmentEntity> = emptyList()
-
 @Transaction
 @Query("SELECT * FROM messages WHERE conversation_id = :cid ORDER BY created_at ASC")
 fun observeByConversationWithAttachments(cid: String): Flow<List<MessageWithAttachments>>
@@ -152,7 +149,7 @@ suspend fun getByConversationWithAttachments(cid: String): List<MessageWithAttac
 suspend fun insertAttachments(messageId: String, drafts: List<AttachmentDraft>)
 ~~~
 
-- [ ] Step 1: Add failing repository tests. Create a conversation, create a user message, insert one draft, assert the DAO contains it, assert repo.getMessages() returns the message with one attached entity, and assert repo.observeMessages() emits the same relation after insertion.
+- [ ] Step 1: Add failing repository tests. Create a conversation, create a user message, insert one draft, assert the DAO contains it, assert repo.getMessagesWithAttachments() returns the message with one attached entity, and assert repo.observeMessagesWithAttachments() emits the same relation after insertion.
 - [ ] Step 2: Run the focused repository test and verify RED.
 
 ~~~powershell
@@ -161,8 +158,8 @@ suspend fun insertAttachments(messageId: String, drafts: List<AttachmentDraft>)
 
 Expected result: compilation fails because the relation queries and repository insert helper do not exist.
 
-- [ ] Step 3: Add MessageWithAttachments, the ignored UI-only property, and transactional DAO queries. Do not change the Room schema version; the ignored property is not a column.
-- [ ] Step 4: Map relation results in ChatRepository.observeMessages and getMessages. Preserve existing text-message behavior and add insertAttachments that converts every draft with the created message id.
+- [ ] Step 3: Add MessageWithAttachments and transactional DAO queries. Do not change the Room schema version; the relation wrapper is not a table column.
+- [ ] Step 4: Add attachment-aware repository reads alongside the existing text-only APIs, and add insertAttachments that converts every draft with the created message id.
 - [ ] Step 5: Run the focused repository and existing Room/DAO tests and verify GREEN.
 
 ---
@@ -189,7 +186,7 @@ fun sendMessage(text: String, attachments: List<AttachmentDraft> = emptyList())
 Expected result: compilation fails because sendMessage has no attachment parameter and the repository helper is missing.
 
 - [ ] Step 3: Update sendMessage validation and user-message creation. Return only when both text is blank and attachments are empty; create the user message, insert drafts, and build the history request after persistence so the current message carries its attachments.
-- [ ] Step 4: Build each history ChatMessageDto with ChatMessageContent.from. Use each message's ignored attachments field; assistant messages with no attachments remain text primitives.
+- [ ] Step 4: Build each history ChatMessageDto with ChatMessageContent.from. Use each relation item's attachments; assistant messages with no attachments remain text primitives.
 - [ ] Step 5: Run the focused ViewModel, repository, and SSE tests and verify GREEN.
 
 ---
@@ -200,6 +197,7 @@ Expected result: compilation fails because sendMessage has no attachment paramet
 - Modify: app/src/main/AndroidManifest.xml
 - Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatScreen.kt
 - Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/Composer.kt
+- Create: app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/AttachmentImage.kt
 - Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/i18n/Translations.kt
 
 **Interfaces:**
@@ -221,7 +219,7 @@ onOpenGallery: () -> Unit = {}
 ~~~
 
 - [ ] Step 4: Connect Composer callbacks. The send guard becomes composerText.isNotBlank() || pendingAttachments.isNotEmpty(), calls viewModel.sendMessage(composerText.trim(), pendingAttachments), then clears text and drafts.
-- [ ] Step 5: Render pending previews and remove buttons. Add a bounded horizontal row above the input field; each thumbnail uses the draft data URI, has a 48dp remove target, and shows the existing attach content description. Camera/gallery options call the ChatScreen callbacks and close the sheet.
+- [ ] Step 5: Render pending previews and remove buttons. Add a bounded horizontal row above the input field; each thumbnail uses the shared Base64 `AttachmentImage` renderer, has a 48dp remove target, and shows the existing attach content description. Camera/gallery options call the ChatScreen callbacks and close the sheet.
 - [ ] Step 6: Run the full unit suite and verify the Compose changes compile with no test regressions.
 
 ---
@@ -231,7 +229,7 @@ onOpenGallery: () -> Unit = {}
 **Files:**
 - Modify: app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ConversationList.kt
 
-- [ ] Step 1: Add an image row to MessageBubble. For user and assistant messages, render attached thumbnails before text; use AsyncImage with each attachment's dataUri(), a bounded 160dp width, rounded clipping, and content descriptions derived from file name or attach.
+- [ ] Step 1: Add an image row to MessageBubble. For user and assistant messages, render attached thumbnails before text; use the shared Base64 `AttachmentImage` renderer, cap the row at four images, use rounded clipping, and derive content descriptions from file names.
 - [ ] Step 2: Preserve existing reasoning, markdown, streaming, timestamp, and search-result behavior. Only the attachment row is new.
 - [ ] Step 3: Run the full unit suite and verify GREEN; Task 1's AttachmentDraftTest is the authoritative data-URI regression test because this repository has no Compose UI test harness.
 
@@ -241,7 +239,7 @@ onOpenGallery: () -> Unit = {}
 
 **Files:**
 - Modify: memory/2026-08-01.md
-- Generated: docs/yunoseek-attachment-*.png
+- Generated: docs/yunoseek-attachment-*.png / *.xml
 
 - [ ] Step 1: Run the complete verification command.
 
@@ -276,6 +274,6 @@ Confirm feature/compose-rewrite, no operation against main, and stage only this 
 - [ ] Step 7: Commit the scoped phase.
 
 ~~~powershell
-git add -- app/src/main/AndroidManifest.xml app/src/main/kotlin/asia/ownbangdream/yunoseek/data/attachment app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/entity/MessageEntity.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/entity/MessageWithAttachments.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/dao/MessageDao.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepository.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/ServerConfigDto.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/ChatMessageContent.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatViewModel.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatScreen.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/Composer.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ConversationList.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/i18n/Translations.kt app/src/test/kotlin/asia/ownbangdream/yunoseek/data/attachment app/src/test/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/ChatMessageContentTest.kt app/src/test/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepositoryAttachmentTest.kt app/src/test/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatViewModelConversationTest.kt memory/2026-08-01.md
+git add -- app/src/main/AndroidManifest.xml app/src/main/kotlin/asia/ownbangdream/yunoseek/data/attachment app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/entity/MessageWithAttachments.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/local/dao/MessageDao.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepository.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/ServerConfigDto.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/ChatMessageContent.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/AttachmentImage.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatViewModel.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatScreen.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/Composer.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ConversationList.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/i18n/Translations.kt app/src/test/kotlin/asia/ownbangdream/yunoseek/data/attachment app/src/test/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/ChatMessageContentTest.kt app/src/test/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepositoryAttachmentTest.kt app/src/test/kotlin/asia/ownbangdream/yunoseek/ui/screens/chat/ChatViewModelConversationTest.kt memory/2026-08-01.md
 git commit -m "feat(chat): complete image attachment flow"
 ~~~

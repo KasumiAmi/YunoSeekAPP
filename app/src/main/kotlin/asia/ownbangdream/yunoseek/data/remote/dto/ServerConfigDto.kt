@@ -4,6 +4,7 @@ package asia.ownbangdream.yunoseek.data.remote.dto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 服务器配置（GET /api/config）。
@@ -57,11 +58,25 @@ data class ChatRequestDto(
 @Serializable
 data class ChatMessageDto(
     @SerialName("role") val role: String,
-    @SerialName("content") val content: String,
+    @SerialName("content") val content: JsonElement,
     @SerialName("reasoning_content") val reasoningContent: String? = null,
     @SerialName("profileKey") val profileKey: String? = null,
     @SerialName("profileName") val profileName: String? = null
-)
+) {
+    constructor(
+        role: String,
+        content: String,
+        reasoningContent: String? = null,
+        profileKey: String? = null,
+        profileName: String? = null
+    ) : this(
+        role = role,
+        content = JsonPrimitive(content),
+        reasoningContent = reasoningContent,
+        profileKey = profileKey,
+        profileName = profileName
+    )
+}
 
 /**
  * 流式 delta（OpenAI 兼容）。

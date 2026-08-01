@@ -44,13 +44,13 @@ The ViewModel uses this builder only for user history entries. Assistant message
 
 ### Room history relation
 
-Add `MessageWithAttachments` using Room `@Embedded` and `@Relation`. Extend `MessageDao` with transactional list and snapshot queries. `MessageEntity` receives an `@Ignore` `attachments` property, so current UI and tests keep their message type while repository mapping can attach relation data. `ChatRepository.observeMessages` and `getMessages` map the relation into `MessageEntity.copy(attachments = ...)`; insert helpers write pending drafts after the user message id is created.
+Add `MessageWithAttachments` using Room `@Embedded` and `@Relation`. Extend `MessageDao` with transactional list and snapshot queries. Keep `MessageEntity` as the pure Room row; `ChatRepository` exposes parallel `observeMessagesWithAttachments` and `getMessagesWithAttachments` APIs so the relation is available without adding a non-column property to the entity. Insert helpers write pending drafts after the user message id is created.
 
 ### Compose flow
 
 `ChatScreen` owns pending drafts and Activity Result launchers. `Composer` remains responsible for its sheet and thumbnail presentation, receiving callbacks for open-camera, open-gallery, and remove-draft. On selection, `ChatScreen` launches the loader in a coroutine, appends a successful draft up to four items, and shows a localized toast for a failed/oversized image. Sending is allowed when either text or attachments are present; both are cleared after handing them to `ChatViewModel.sendMessage(text, attachments)`.
 
-`ConversationList` renders image thumbnails from the ignored `MessageEntity.attachments` field before the message text. Thumbnails use `data:<mime>;base64,<payload>` and keep a bounded 160dp width. No full-screen image viewer is introduced in this phase.
+`ConversationList` renders image thumbnails from `MessageWithAttachments.attachments` before the message text. Thumbnails use `data:<mime>;base64,<payload>` and keep a bounded 160dp width. No full-screen image viewer is introduced in this phase.
 
 ## Error handling
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.glass.InnerShadow
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
@@ -83,6 +85,11 @@ fun Composer(
     modifier: Modifier = Modifier,
     agslEnabled: Boolean,
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
+    backdropEnabled: Boolean = true,
+    attachments: List<AttachmentDraft> = emptyList(),
+    onRemoveAttachment: (String) -> Unit = {},
+    onOpenCamera: () -> Unit = {},
+    onOpenGallery: () -> Unit = {},
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val haptic = LocalHapticFeedback.current
@@ -104,7 +111,9 @@ fun Composer(
 
     val cardShape = RoundedCornerShape(20.dp)
 
-    val cardModifier = if (agslEnabled) {
+    // backdropEnabled=false（主题切换窗口期或 drawer 打开）时停用 liquidGlass/blurGlass：
+    // 主题切换触发 HWUI createSurface 重建，drawBackdrop 屏幕捕获遇 invalid layer → 全屏黑。
+    val cardModifier = if (agslEnabled && backdropEnabled) {
         Modifier
             .shadow(2.dp, cardShape)
             // miuix drawBackdrop + SDF lens 折射：背景内容在同一上下文被折射
@@ -120,7 +129,7 @@ fun Composer(
                 ),
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
             )
-    } else {
+    } else if (backdropEnabled) {
         Modifier
             .shadow(2.dp, cardShape)
             .blurGlass(
@@ -129,6 +138,12 @@ fun Composer(
                 blurRadius = 8.dp,
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
             )
+    } else {
+        // 主题切换窗口期或 drawer 打开：纯色背景，停用所有 backdrop 消费
+        Modifier
+            .shadow(2.dp, cardShape)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
     }
 
     Column(
@@ -147,6 +162,13 @@ fun Composer(
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)
         ) {
             Column {
+                if (attachments.isNotEmpty()) {
+                    AttachmentDraftRow(
+                        attachments = attachments,
+                        onRemove = onRemoveAttachment
+                    )
+                }
+
             // ----- Text input (plain, no outline) -----
             val scrollState = rememberScrollState()
             BasicTextField(
@@ -278,7 +300,7 @@ fun Composer(
                             }
                         } else {
                             // Send button
-                            val canSend = text.isNotBlank()
+                            val canSend = text.isNotBlank() || attachments.isNotEmpty()
                             CircleActionButton(
                                 backgroundColor = if (canSend) brandColor else Color.Transparent,
                                 borderColor = if (canSend) {
@@ -329,6 +351,7 @@ fun Composer(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         sheetVisible = false
+                        onOpenCamera()
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -339,9 +362,60 @@ fun Composer(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         sheetVisible = false
+                        onOpenGallery()
                     },
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttachmentDraftRow(
+    attachments: List<AttachmentDraft>,
+    onRemove: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        attachments.take(4).forEach { attachment ->
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        RoundedCornerShape(10.dp)
+                    )
+            ) {
+                AttachmentImage(
+                    base64String = attachment.base64String,
+                    contentDescription = attachment.fileName,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(3.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.58f))
+                        .clickable { onRemove(attachment.id) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = t("close"),
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
     }

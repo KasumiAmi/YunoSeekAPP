@@ -1,6 +1,7 @@
 // app/src/main/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepository.kt
 package asia.ownbangdream.yunoseek.data.repository
 
+import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.handoff.HandoffConverter
 import asia.ownbangdream.yunoseek.data.handoff.HandoffPayload
@@ -9,6 +10,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
@@ -111,6 +113,9 @@ class ChatRepository(
     fun observeMessages(conversationId: String): Flow<List<MessageEntity>> =
         messageDao.observeByConversation(conversationId)
 
+    fun observeMessagesWithAttachments(conversationId: String): Flow<List<MessageWithAttachments>> =
+        messageDao.observeByConversationWithAttachments(conversationId)
+
     suspend fun createMessage(
         conversationId: String,
         role: MessageRole,
@@ -130,6 +135,10 @@ class ChatRepository(
             )
         )
         return id
+    }
+
+    suspend fun insertAttachments(messageId: String, drafts: List<AttachmentDraft>) {
+        drafts.forEach { draft -> attachmentDao.insert(draft.toEntity(messageId)) }
     }
 
     suspend fun updateMessageStreaming(id: String, isStreaming: Boolean) {
@@ -166,6 +175,12 @@ class ChatRepository(
 
     suspend fun getMessages(conversationId: String): List<MessageEntity> {
         return messageDao.getByConversation(conversationId)
+    }
+
+    suspend fun getMessagesWithAttachments(
+        conversationId: String
+    ): List<MessageWithAttachments> {
+        return messageDao.getByConversationWithAttachments(conversationId)
     }
 
     // ===== Chat / SSE =====

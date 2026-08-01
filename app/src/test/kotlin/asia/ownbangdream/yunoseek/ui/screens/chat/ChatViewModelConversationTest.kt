@@ -85,7 +85,7 @@ class ChatViewModelConversationTest {
 
     @Test
     fun `selectConversation updates selectedConversationId`() = runTest(dispatcher) {
-        whenever(repo.observeMessages("conv-2")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeMessagesWithAttachments("conv-2")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
         whenever(repo.getConversationProfileKey("conv-2")).thenReturn(null)
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
@@ -101,7 +101,7 @@ class ChatViewModelConversationTest {
 
     @Test
     fun `selectConversation syncs currentProfileKey to conversation binding`() = runTest(dispatcher) {
-        whenever(repo.observeMessages("conv-3")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeMessagesWithAttachments("conv-3")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
         whenever(repo.getConversationProfileKey("conv-3")).thenReturn("miyako")
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(currentProfileKey = "yuno")))
@@ -119,7 +119,7 @@ class ChatViewModelConversationTest {
 
     @Test
     fun `selectConversation does not sync profile when key missing or invalid`() = runTest(dispatcher) {
-        whenever(repo.observeMessages("conv-x")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeMessagesWithAttachments("conv-x")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
         whenever(repo.getConversationProfileKey("conv-x")).thenReturn("not-a-real-profile")
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(currentProfileKey = "yuno")))

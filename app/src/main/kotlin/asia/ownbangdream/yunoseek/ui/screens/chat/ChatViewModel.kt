@@ -2,11 +2,14 @@ package asia.ownbangdream.yunoseek.ui.screens.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
-import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageContent
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
@@ -33,7 +36,7 @@ import kotlinx.coroutines.launch
 data class ChatUiState(
     val conversations: List<ConversationEntity> = emptyList(),
     val selectedConversationId: String? = null,
-    val messages: List<MessageEntity> = emptyList(),
+    val messages: List<MessageWithAttachments> = emptyList(),
     val searchQuery: String = "",
     val isStreaming: Boolean = false,
     val error: String? = null,
@@ -64,9 +67,9 @@ class ChatViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val messages: StateFlow<List<MessageEntity>> = _selectedConversationId
+    private val messages: StateFlow<List<MessageWithAttachments>> = _selectedConversationId
         .flatMapLatest { id ->
-            if (id != null) chatRepository.observeMessages(id)
+            if (id != null) chatRepository.observeMessagesWithAttachments(id)
             else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -168,8 +171,8 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun sendMessage(text: String) {
-        if (text.isBlank() || _isStreaming.value) return
+    fun sendMessage(text: String, attachments: List<AttachmentDraft> = emptyList()) {
+        if ((text.isBlank() && attachments.isEmpty()) || _isStreaming.value) return
         _isStreaming.value = true
         _error.value = null
 
@@ -182,15 +185,27 @@ class ChatViewModel @Inject constructor(
                         settingsRepository.settingsFlow.first().currentProfileKey
                     ).also { _selectedConversationId.value = it }
 
-                chatRepository.createMessage(conversationId, MessageRole.USER, text)
-                chatRepository.updateConversationPreview(conversationId, text.take(100))
+                val userMessageId = chatRepository.createMessage(conversationId, MessageRole.USER, text)
+                if (attachments.isNotEmpty()) {
+                    chatRepository.insertAttachments(userMessageId, attachments)
+                }
+                val preview = text.takeIf { it.isNotBlank() }
+                    ?: attachments.firstOrNull()?.fileName
+                    ?: "Image attachment"
+                chatRepository.updateConversationPreview(conversationId, preview.take(100))
 
                 val settings = settingsRepository.settingsFlow.first()
-                val history = chatRepository.getMessages(conversationId)
-                val messages = history.map { msg ->
+                val history = chatRepository.getMessagesWithAttachments(conversationId)
+                val messages = history.map { item ->
+                    val msg = item.message
+                    val imageDataUris = item.attachments
+                        .filter { it.type == AttachmentType.IMAGE }
+                        .map { attachment ->
+                            "data:${attachment.mimeType};base64,${attachment.base64String}"
+                        }
                     ChatMessageDto(
                         role = msg.role.name.lowercase(),
-                        content = msg.content,
+                        content = ChatMessageContent.from(msg.content, imageDataUris),
                         reasoningContent = msg.reasoning,
                         profileKey = settings.currentProfileKey,
                         profileName = null

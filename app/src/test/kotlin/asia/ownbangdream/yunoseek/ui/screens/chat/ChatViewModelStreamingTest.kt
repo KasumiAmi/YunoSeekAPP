@@ -1,11 +1,16 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
+import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
+import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import kotlinx.serialization.json.JsonArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -24,11 +29,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelStreamingTest {
@@ -49,8 +56,8 @@ class ChatViewModelStreamingTest {
 
     private suspend fun TestScope.setupViewModelWithConversation(): ChatViewModel {
         whenever(repo.createConversation("yuno")).thenReturn("conv-1")
-        whenever(repo.observeMessages("conv-1")).thenReturn(flowOf(emptyList()))
-        whenever(repo.observeMessages(any())).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeMessagesWithAttachments(any())).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
 
@@ -69,7 +76,7 @@ class ChatViewModelStreamingTest {
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
             flowOf(SseEvent.Delta("Hello"), SseEvent.Delta(" World"), SseEvent.Done)
         )
@@ -85,12 +92,80 @@ class ChatViewModelStreamingTest {
     }
 
     @Test
+    fun `sendMessage persists attachments and sends multimodal history`() = runTest(dispatcher) {
+        val vm = setupViewModelWithConversation()
+        val draft = AttachmentDraft(
+            id = "draft-1",
+            type = AttachmentType.IMAGE,
+            base64String = "YWJj",
+            fileName = "photo.jpg",
+            mimeType = "image/jpeg",
+            sizeBytes = 3L
+        )
+
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Describe this")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(
+            listOf(
+                MessageWithAttachments(
+                    message = MessageEntity(
+                        id = "msg-user",
+                        conversationId = "conv-1",
+                        role = MessageRole.USER,
+                        content = "Describe this",
+                        reasoning = null,
+                        createdAt = Instant.EPOCH,
+                        isStreaming = false,
+                        searchResults = null
+                    ),
+                    attachments = listOf(draft.toEntity("msg-user"))
+                )
+            )
+        )
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Done))
+
+        vm.sendMessage("Describe this", listOf(draft))
+        advanceUntilIdle()
+
+        verify(repo).insertAttachments("msg-user", listOf(draft))
+        val requestCaptor = argumentCaptor<ChatRequestDto>()
+        verify(repo).chatStream(requestCaptor.capture())
+        val content = requestCaptor.firstValue.messages.single().content
+        assertThat(content).isInstanceOf(JsonArray::class.java)
+        assertThat(content.toString()).contains("data:image/jpeg;base64,YWJj")
+    }
+
+    @Test
+    fun `sendMessage accepts an image without text`() = runTest(dispatcher) {
+        val vm = setupViewModelWithConversation()
+        val draft = AttachmentDraft(
+            id = "draft-blank",
+            type = AttachmentType.IMAGE,
+            base64String = "YWJj",
+            fileName = "photo.jpg",
+            mimeType = "image/jpeg",
+            sizeBytes = 3L
+        )
+
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Done))
+
+        vm.sendMessage("", listOf(draft))
+        advanceUntilIdle()
+
+        verify(repo).createMessage("conv-1", MessageRole.USER, "")
+        verify(repo).insertAttachments("msg-user", listOf(draft))
+    }
+
+    @Test
     fun `sendMessage with reasoning delta appends to reasoning field`() = runTest(dispatcher) {
         val vm = setupViewModelWithConversation()
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
             flowOf(SseEvent.ReasoningDelta("thinking..."), SseEvent.Done)
         )
@@ -108,7 +183,7 @@ class ChatViewModelStreamingTest {
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
             flowOf(SseEvent.SearchResults("[{\"url\":\"x\"}]"), SseEvent.Done)
         )
@@ -125,7 +200,7 @@ class ChatViewModelStreamingTest {
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
             flowOf(SseEvent.Delta("Hello"), SseEvent.Done)
         )
@@ -144,7 +219,7 @@ class ChatViewModelStreamingTest {
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
             flow {
                 delay(10000)
@@ -167,7 +242,7 @@ class ChatViewModelStreamingTest {
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
             flowOf(SseEvent.Error("network error"))
         )
@@ -187,7 +262,7 @@ class ChatViewModelStreamingTest {
 
             whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
             whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-            whenever(repo.getMessages("conv-1")).thenReturn(emptyList())
+            whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
             whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
                 flow<SseEvent> { throw RuntimeException("stream exploded") }
             )

@@ -60,8 +60,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
+import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.markdown.MarkdownRenderer
 import asia.ownbangdream.yunoseek.ui.profile.Profile
@@ -74,7 +77,7 @@ import java.time.format.FormatStyle
 
 @Composable
 fun ConversationList(
-    messages: List<MessageEntity>,
+    messages: List<MessageWithAttachments>,
     isStreaming: Boolean,
     profile: Profile?,
     modifier: Modifier = Modifier,
@@ -96,7 +99,7 @@ fun ConversationList(
     }
 
     // Auto-scroll to bottom when new messages arrive or streaming content grows
-    val lastMessageContentLength = messages.lastOrNull()?.content?.length ?: 0
+    val lastMessageContentLength = messages.lastOrNull()?.message?.content?.length ?: 0
     LaunchedEffect(messages.size, isStreaming, lastMessageContentLength) {
         if (messages.isNotEmpty() && shouldAutoScroll.value) {
             listState.animateScrollToItem(messages.size - 1)
@@ -111,7 +114,8 @@ fun ConversationList(
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = topPadding + 4.dp, bottom = bottomPadding + 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        itemsIndexed(messages, key = { _, m -> m.id }) { index, message ->
+        itemsIndexed(messages, key = { _, m -> m.message.id }) { index, messageWithAttachments ->
+            val message = messageWithAttachments.message
             // flyAndBlur entrance: opacity 0→1, translateY 12px→0, blur 4px→0
             val progress = remember(message.id) { Animatable(0f) }
             LaunchedEffect(message.id) {
@@ -140,6 +144,7 @@ fun ConversationList(
 
             MessageBubble(
                 message = message,
+                attachments = messageWithAttachments.attachments,
                 maxWidth = maxWidth,
                 brandColor = brandColor,
                 avatarUrl = avatarUrl,
@@ -147,7 +152,7 @@ fun ConversationList(
             )
         }
 
-        if (isStreaming && messages.lastOrNull()?.role == MessageRole.USER) {
+        if (isStreaming && messages.lastOrNull()?.message?.role == MessageRole.USER) {
             item(key = "thinking-indicator") {
                 Row(
                     modifier = Modifier
@@ -167,6 +172,7 @@ fun ConversationList(
 @Composable
 private fun MessageBubble(
     message: MessageEntity,
+    attachments: List<AttachmentEntity>,
     maxWidth: Dp,
     brandColor: Color,
     avatarUrl: String?,
@@ -196,13 +202,16 @@ private fun MessageBubble(
                         .background(brandColor.copy(alpha = 0.14f))
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    if (message.content.isBlank() && message.isStreaming) {
-                        StreamingSpinner(brandColor)
-                    } else {
-                        MarkdownRenderer(
-                            content = message.content,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MessageAttachmentRow(attachments)
+                        if (message.content.isBlank() && message.isStreaming) {
+                            StreamingSpinner(brandColor)
+                        } else if (message.content.isNotBlank()) {
+                            MarkdownRenderer(
+                                content = message.content,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
                 TimestampText(message.createdAt)
@@ -217,6 +226,7 @@ private fun MessageBubble(
                         .weight(1f)
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
+                    MessageAttachmentRow(attachments)
                     message.reasoning?.takeIf { it.isNotBlank() }?.let { reasoning ->
                         ReasoningBox(reasoning)
                     }
@@ -231,6 +241,33 @@ private fun MessageBubble(
                     TimestampText(message.createdAt)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MessageAttachmentRow(attachments: List<AttachmentEntity>) {
+    val imageAttachments = attachments
+        .filter { it.type == AttachmentType.IMAGE }
+        .take(4)
+    if (imageAttachments.isEmpty()) return
+
+    val thumbnailSize = when (imageAttachments.size) {
+        1 -> 128.dp
+        2 -> 72.dp
+        3 -> 60.dp
+        else -> 48.dp
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        imageAttachments.forEach { attachment ->
+            AttachmentImage(
+                base64String = attachment.base64String,
+                contentDescription = attachment.fileName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(thumbnailSize)
+                    .clip(RoundedCornerShape(10.dp))
+            )
         }
     }
 }

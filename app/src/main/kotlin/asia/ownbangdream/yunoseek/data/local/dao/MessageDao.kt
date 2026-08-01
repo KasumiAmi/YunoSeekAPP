@@ -3,8 +3,10 @@ package asia.ownbangdream.yunoseek.data.local.dao
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -22,6 +24,16 @@ interface MessageDao {
     )
     fun observeByConversation(cid: String): Flow<List<MessageEntity>>
 
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM messages
+        WHERE conversation_id = :cid
+        ORDER BY created_at ASC
+        """
+    )
+    fun observeByConversationWithAttachments(cid: String): Flow<List<MessageWithAttachments>>
+
     @Query("UPDATE messages SET is_streaming = :isStreaming WHERE id = :id")
     suspend fun updateStreaming(id: String, isStreaming: Boolean)
 
@@ -36,6 +48,16 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE conversation_id = :cid")
     suspend fun getByConversation(cid: String): List<MessageEntity>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM messages
+        WHERE conversation_id = :cid
+        ORDER BY created_at ASC
+        """
+    )
+    suspend fun getByConversationWithAttachments(cid: String): List<MessageWithAttachments>
 
     @Query("UPDATE messages SET content = :content WHERE id = :id")
     suspend fun setContent(id: String, content: String)
