@@ -68,4 +68,4 @@
 - [x] 4.4 使用 `adb -s 3B15AU01JQ100000 install -r app/build/outputs/apk/debug/app-debug.apk` 安装测试机版本。
 - [x] 4.5 通过 ADB 启动应用、构造/触发一条带搜索来源的对话，截图检查默认收起、展开、来源点击和正文不跳动。
 - [x] 4.6 检查 logcat 中无 `FATAL EXCEPTION`/`AndroidRuntime`，并保留截图作为证据。
-- [ ] 4.7 使用独立提交提交本阶段代码，提交信息为 `feat(chat): display search result sources`。
+- [x] 4.7 使用独立提交提交本阶段代码，提交信息为 `feat(chat): display search result sources`。
