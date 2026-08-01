@@ -238,6 +238,10 @@ private fun MessageBubble(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    SearchResultsCard(
+                        messageId = message.id,
+                        rawJson = message.searchResults
+                    )
                     TimestampText(message.createdAt)
                 }
             }
