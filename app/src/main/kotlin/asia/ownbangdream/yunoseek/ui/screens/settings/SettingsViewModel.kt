@@ -40,6 +40,14 @@ class SettingsViewModel @Inject constructor(
         repo.setLocale(next)
     }
 
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch {
+        repo.setThemeMode(mode)
+    }
+
+    fun setLocale(locale: Locale) = viewModelScope.launch {
+        repo.setLocale(locale)
+    }
+
     fun toggleLiquidGlass() = viewModelScope.launch {
         repo.setLiquidGlassEnabled(!state.value.liquidGlassEnabled)
     }

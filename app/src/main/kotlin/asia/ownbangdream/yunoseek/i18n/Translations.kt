@@ -97,6 +97,18 @@ object Translations {
         "routeFallback" to mapOf(Locale.ZH_CN to "备用路由", Locale.ZH_HK to "備用路由", Locale.ZH_TW to "備用路由", Locale.JA_JP to "バックアップルート"),
         "routeOutage" to mapOf(Locale.ZH_CN to "通道中断", Locale.ZH_HK to "通道中斷", Locale.ZH_TW to "通道中斷", Locale.JA_JP to "チャネル不通"),
         "routeChecking" to mapOf(Locale.ZH_CN to "检测中", Locale.ZH_HK to "偵測中", Locale.ZH_TW to "偵測中", Locale.JA_JP to "確認中"),
+        "themeDesc" to mapOf(Locale.ZH_CN to "应用界面配色", Locale.ZH_HK to "應用介面配色", Locale.ZH_TW to "應用介面配色", Locale.JA_JP to "アプリの配色"),
+        "languageDesc" to mapOf(Locale.ZH_CN to "界面显示语言", Locale.ZH_HK to "介面顯示語言", Locale.ZH_TW to "介面顯示語言", Locale.JA_JP to "インターフェースの表示言語"),
+        "liquidGlassDesc" to mapOf(Locale.ZH_CN to "实验性折射效果，关闭降级为高斯模糊", Locale.ZH_HK to "實驗性折射效果，關閉降級為高斯模糊", Locale.ZH_TW to "實驗性折射效果，關閉降級為高斯模糊", Locale.JA_JP to "実験的な屈折効果、オフ時はガウシアンぼかにダウングレード"),
+        "handoffDesc" to mapOf(Locale.ZH_CN to "跨设备同步会话", Locale.ZH_HK to "跨裝置同步對話", Locale.ZH_TW to "跨裝置同步對話", Locale.JA_JP to "デバイス間で会話を同期"),
+        "archiveDesc" to mapOf(Locale.ZH_CN to "查看归档知识库", Locale.ZH_HK to "檢視歸檔知識庫", Locale.ZH_TW to "檢視歸檔知識庫", Locale.JA_JP to "アーカイブライブラリを表示"),
+        "scheduleDesc" to mapOf(Locale.ZH_CN to "番组放送时间表", Locale.ZH_HK to "番組放送時間表", Locale.ZH_TW to "番組放送時間表", Locale.JA_JP to "番組放送スケジュール"),
+        "aboutDesc" to mapOf(Locale.ZH_CN to "版本信息与开源许可", Locale.ZH_HK to "版本資訊與開源授權", Locale.ZH_TW to "版本資訊與開源授權", Locale.JA_JP to "バージョン情報とオープンソースライセンス"),
+        "langZhCn" to mapOf(Locale.ZH_CN to "简体中文", Locale.ZH_HK to "简体中文", Locale.ZH_TW to "简体中文", Locale.JA_JP to "简体中文"),
+        "langZhHk" to mapOf(Locale.ZH_CN to "繁體中文（香港）", Locale.ZH_HK to "繁體中文（香港）", Locale.ZH_TW to "繁體中文（香港）", Locale.JA_JP to "繁體中文（香港）"),
+        "langZhTw" to mapOf(Locale.ZH_CN to "繁體中文（台灣）", Locale.ZH_HK to "繁體中文（台灣）", Locale.ZH_TW to "繁體中文（台灣）", Locale.JA_JP to "繁體中文（台灣）"),
+        "langJaJp" to mapOf(Locale.ZH_CN to "日本語", Locale.ZH_HK to "日本語", Locale.ZH_TW to "日本語", Locale.JA_JP to "日本語"),
+        "back" to mapOf(Locale.ZH_CN to "返回", Locale.ZH_HK to "返回", Locale.ZH_TW to "返回", Locale.JA_JP to "戻る"),
 
         // 自定义 API
         "customApi" to mapOf(Locale.ZH_CN to "自定义 API", Locale.ZH_HK to "自訂 API", Locale.ZH_TW to "自訂 API", Locale.JA_JP to "カスタム API"),

@@ -87,6 +87,24 @@ class SettingsViewModelTest {
         vm.toggleLiquidGlass(); advanceUntilIdle()
         assertThat(fakeRepo.settings.value.liquidGlassEnabled).isFalse()
     }
+
+    @Test
+    fun `setThemeMode directly sets the given mode`() = runTest(dispatcher) {
+        fakeRepo.settings.value = Settings(themeMode = ThemeMode.SYSTEM)
+        val vm = SettingsViewModel(fakeRepo)
+        advanceUntilIdle()
+        vm.setThemeMode(ThemeMode.DARK); advanceUntilIdle()
+        assertThat(fakeRepo.settings.value.themeMode).isEqualTo(ThemeMode.DARK)
+    }
+
+    @Test
+    fun `setLocale directly sets the given locale`() = runTest(dispatcher) {
+        fakeRepo.settings.value = Settings(locale = Locale.ZH_CN)
+        val vm = SettingsViewModel(fakeRepo)
+        advanceUntilIdle()
+        vm.setLocale(Locale.JA_JP); advanceUntilIdle()
+        assertThat(fakeRepo.settings.value.locale).isEqualTo(Locale.JA_JP)
+    }
 }
 
 private class FakeSettingsRepository(
