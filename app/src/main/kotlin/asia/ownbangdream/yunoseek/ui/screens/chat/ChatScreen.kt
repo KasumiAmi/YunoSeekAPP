@@ -66,7 +66,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.components.AnnouncementBanner
@@ -108,15 +111,18 @@ fun ChatScreen(
     var profileModalVisible by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
     var streamNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     // Announcement polling is tied to the visible ChatScreen lifecycle. This
     // avoids keeping a timer alive after navigation while the ViewModel still
     // owns the data, read state, and request mutex.
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            streamNowMs = System.currentTimeMillis()
-            delay(30_000L)
-            announcementViewModel.refresh()
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                streamNowMs = System.currentTimeMillis()
+                announcementViewModel.refresh()
+                delay(30_000L)
+            }
         }
     }
 
