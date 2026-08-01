@@ -25,13 +25,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.text.HtmlCompat
 import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.screens.chat.AnnouncementUiState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private val htmlTagPattern = Regex("<[^>]*>")
 
@@ -46,6 +48,15 @@ internal fun announcementDisplayTitle(
         .replace(Regex("\\s+"), " ")
         .trim()
     return content.takeIf { it.isNotEmpty() } ?: fallback
+}
+
+internal fun announcementDisplayDate(announcement: AnnouncementDto): String {
+    announcement.date.trim().takeIf { it.isNotEmpty() }?.let { return it }
+    return announcement.updatedAt?.let {
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+            .withZone(ZoneId.of("Asia/Shanghai"))
+            .format(Instant.ofEpochMilli(it))
+    }.orEmpty()
 }
 
 @Composable
@@ -121,16 +132,18 @@ fun AnnouncementBanner(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
-                        text = t("announcementUpdated", mapOf("time" to item.date)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    announcementDisplayDate(item).takeIf { it.isNotEmpty() }?.let { date ->
+                        Text(
+                            text = t("announcementUpdated", mapOf("time" to date)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                     val body = HtmlCompat.fromHtml(
                         item.content,
                         HtmlCompat.FROM_HTML_MODE_COMPACT
-                    ).toString().trim()
+                    ).toString().replace("**", "").trim()
                     if (body.isNotEmpty()) {
                         Text(
                             text = body,

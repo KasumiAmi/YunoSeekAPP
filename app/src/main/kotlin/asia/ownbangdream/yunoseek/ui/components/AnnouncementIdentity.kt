@@ -7,5 +7,11 @@ import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
  * Content changes are intentionally treated as a new announcement.
  */
 fun announcementIdentity(announcement: AnnouncementDto?): String? = announcement?.let {
-    listOf(it.id, it.date, it.title, it.content).joinToString("|")
+    buildString {
+        append(it.id).append('|')
+            .append(it.date).append('|')
+            .append(it.title).append('|')
+            .append(it.content)
+        it.updatedAt?.let { timestamp -> append('|').append(timestamp) }
+    }
 }

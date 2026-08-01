@@ -149,8 +149,11 @@ data class ApkUpdateDto(
  */
 @Serializable
 data class AnnouncementDto(
-    @SerialName("id") val id: String,
-    @SerialName("title") val title: String,
-    @SerialName("content") val content: String,
-    @SerialName("date") val date: String
+    @SerialName("id") val id: String = "",
+    @SerialName("title") val title: String = "",
+    @SerialName("content") val content: String = "",
+    @SerialName("date") val date: String = "",
+    @SerialName("level") val level: String? = null,
+    @SerialName("updatedAt") val updatedAt: Long? = null,
+    @SerialName("announcements") val announcements: List<AnnouncementDto> = emptyList()
 )

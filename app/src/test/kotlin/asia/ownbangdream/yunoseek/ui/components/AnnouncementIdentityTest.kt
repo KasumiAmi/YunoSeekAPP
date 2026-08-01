@@ -22,6 +22,14 @@ class AnnouncementIdentityTest {
     }
 
     @Test
+    fun `changed update timestamp creates a different identity`() {
+        val first = AnnouncementDto("a1", "Title", "Body", "", updatedAt = 1L)
+        val second = first.copy(updatedAt = 2L)
+
+        assertThat(announcementIdentity(first)).isNotEqualTo(announcementIdentity(second))
+    }
+
+    @Test
     fun `null announcement has no identity`() {
         assertThat(announcementIdentity(null)).isNull()
     }

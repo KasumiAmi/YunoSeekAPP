@@ -277,4 +277,33 @@ class DtoSerializationTest {
         assertThat(dto.content).isEqualTo("Server down at 3am")
         assertThat(dto.date).isEqualTo("2026-07-30")
     }
+
+    @Test
+    fun `AnnouncementDto deserializes current announcement envelope without date`() {
+        val source = """
+        {
+            "available": true,
+            "announcements": [
+                {
+                    "id": "announcement-1",
+                    "title": "Latest",
+                    "content": "Body",
+                    "level": "info",
+                    "updatedAt": 1785173948105
+                }
+            ],
+            "title": "Latest",
+            "content": "Body",
+            "level": "info",
+            "updatedAt": 1785173948105
+        }
+        """.trimIndent()
+
+        val dto = json.decodeFromString<AnnouncementDto>(source)
+
+        assertThat(dto.announcements).hasSize(1)
+        assertThat(dto.announcements.first().id).isEqualTo("announcement-1")
+        assertThat(dto.announcements.first().date).isEmpty()
+        assertThat(dto.announcements.first().updatedAt).isEqualTo(1785173948105L)
+    }
 }

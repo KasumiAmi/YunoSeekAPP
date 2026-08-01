@@ -87,15 +87,15 @@ class AnnouncementViewModel @Inject constructor(
         refreshMutex.withLock {
             loading.value = true
             try {
-                val next = chatRepository.getAnnouncement()
+                val next = chatRepository.getAnnouncement().currentAnnouncement()
                 val previousIdentity = announcementIdentity(announcement.value)
                 val nextIdentity = announcementIdentity(next)
                 announcement.value = next
                 if (previousIdentity != nextIdentity) {
                     dismissedIdentity.value = null
                 }
-            } catch (_: CancellationException) {
-                throw CancellationException()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Throwable) {
                 // Keep the last successful announcement and leave the chat usable.
             } finally {
@@ -104,4 +104,10 @@ class AnnouncementViewModel @Inject constructor(
         }
     }
 
+}
+
+private fun AnnouncementDto.currentAnnouncement(): AnnouncementDto? {
+    announcements.firstOrNull { it.id.isNotBlank() || it.title.isNotBlank() || it.content.isNotBlank() }
+        ?.let { return it }
+    return takeIf { id.isNotBlank() || title.isNotBlank() || content.isNotBlank() }
 }
