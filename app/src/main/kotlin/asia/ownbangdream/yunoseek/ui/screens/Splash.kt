@@ -4,10 +4,6 @@ package asia.ownbangdream.yunoseek.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,8 +51,7 @@ import kotlinx.coroutines.launch
  * Splash 启动画面（对齐 RN AppSplash.tsx）。
  *
  * 总时长 [SplashTimeline.TOTAL]（2440ms）：Logo / 立绘 / 文字区 / 版本号
- * 依次入场（easeOut），最后整体淡出（easeInOut）。呼吸光斑为无限循环，
- * 与入场并行，驱动主题色光斑叠加层的透明度（ambientOpacity 0.2 ↔ 0.5）。
+ * 依次入场（easeOut），最后整体淡出（easeInOut）。
  *
  * @param profile 当前角色（用于立绘与副标题 displayName · role）
  * @param isDark 是否暗色模式（决定背景渐变中段色）
@@ -78,35 +72,17 @@ fun Splash(
     val versionAlpha = remember { Animatable(0f) }
     val containerAlpha = remember { Animatable(1f) }
 
-    // 呼吸光斑：ambientOpacity 0.2 ↔ 0.5，1500ms easeInOut
-    val ambientOpacity by rememberInfiniteTransition(label = "ambient").animateFloat(
-        initialValue = 0.2f,
-        targetValue = 0.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ambientOpacity"
-    )
-
     val density = LocalDensity.current.density
     val brand = profile.themeColorCompose
     val bio = profileBio(profile)
     val displayName = profileDisplayName(profile)
 
-    // 背景渐变：light [page, #e8e9ec, page] / dark [#1d1f24, #2a2d35, #1d1f24]
+    // 背景渐变：light [page, #dde0e5, page] / dark [#1d1f24, #2a2d35, #1d1f24]
     val backgroundBrush = remember(isDark) {
         val top = if (isDark) Color(0xFF1D1F24) else Color(0xFFF5F6F8)
-        val mid = if (isDark) Color(0xFF2A2D35) else Color(0xFFE8E9EC)
+        val mid = if (isDark) Color(0xFF2A2D35) else Color(0xFFDDE0E5)
         val bottom = if (isDark) Color(0xFF1D1F24) else Color(0xFFF5F6F8)
         Brush.verticalGradient(listOf(top, mid, bottom))
-    }
-
-    // 主题色光斑叠加：[brand 0.3, transparent, brand 0.15]，alpha 由 ambientOpacity 驱动
-    val brandSpotBrush = remember(brand) {
-        Brush.verticalGradient(
-            listOf(brand.copy(alpha = 0.3f), Color.Transparent, brand.copy(alpha = 0.15f))
-        )
     }
 
     LaunchedEffect(Unit) {
@@ -142,14 +118,6 @@ fun Splash(
     ) {
         val screenWidthDp = maxWidth.value
         val screenHeightDp = maxHeight.value
-
-        // 主题色光斑叠加（呼吸驱动）
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(brandSpotBrush)
-                .alpha(ambientOpacity)
-        )
 
         // Logo：88×88，borderRadius 22，top:60 center
         Box(
