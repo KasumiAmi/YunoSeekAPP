@@ -199,6 +199,12 @@ class ChatRepository(
         }
     }.flowOn(Dispatchers.IO)
 
+    /**
+     * Fetches the current single announcement without coupling it to chat
+     * message state.
+     */
+    suspend fun getAnnouncement() = api.getAnnouncement()
+
     // ===== Handoff =====
 
     suspend fun setHandoffToken(token: String?) {
