@@ -21,11 +21,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -205,7 +206,7 @@ fun ChatScreen(
 
         // Composer 作为根 Box 子级（与 Scaffold 兄弟）overlay 在底部居中。
         // 不在 layerBackdrop 源子树内 → 不会递归崩溃；与 backdrop 源是兄弟关系 → 可采样背景内容折射。
-        // imePadding：仅 IME 可见时补偿键盘高度，不与 navBars 叠加（原 union 写法在 IME 弹出时双倍抬高）。
+        // windowInsetsPadding(ime)：仅 IME 可见时补偿键盘高度（imePadding + adjustResize 在某些版本双倍消费 IME insets，改用 windowInsetsPadding 规避）。
         Composer(
             text = composerText,
             onTextChange = { composerText = it },
@@ -226,7 +227,7 @@ fun ChatScreen(
             backdrop = backdrop,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .imePadding()
+                .windowInsetsPadding(WindowInsets.ime)
         )
 
         // Custom drawer overlay — renders in the SAME composable layer as the main content
