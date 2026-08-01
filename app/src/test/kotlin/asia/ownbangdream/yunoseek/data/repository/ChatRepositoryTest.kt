@@ -69,6 +69,13 @@ class ChatRepositoryTest {
     }
 
     @Test
+    fun `getConversationProfileKey returns bound key or null`(): Unit = runTest {
+        val id = repo.createConversation("miyako")
+        assertThat(repo.getConversationProfileKey(id)).isEqualTo("miyako")
+        assertThat(repo.getConversationProfileKey("nonexistent")).isNull()
+    }
+
+    @Test
     fun `observeActiveConversations returns only active conversations`(): Unit = runTest {
         repo.createConversation("yuno")
         val archivedId = repo.createConversation("miyako")

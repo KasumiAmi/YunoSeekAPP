@@ -34,6 +34,7 @@ hiltNavigationCompose = "1.2.0"
 
 # UI Extensions
 haze = "1.7.2"
+miuixBlur = "0.9.3"
 commonmark = "0.22.0"
 prism4j = "2.0.0"
 aboutlibraries = "14.2.0"
@@ -87,6 +88,7 @@ hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-com
 
 # ===== UI Extensions =====
 chrisbanes-haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuixBlur" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 prism4j = { module = "io.noties:prism4j", version.ref = "prism4j" }

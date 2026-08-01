@@ -77,12 +77,17 @@ object Translations {
 
         // ── 设置 ──────────────────────────────────────────────
         "settings" to mapOf(Locale.ZH_CN to "设置", Locale.ZH_HK to "設定", Locale.ZH_TW to "設定", Locale.JA_JP to "設定"),
+        "groupAppearance" to mapOf(Locale.ZH_CN to "外观", Locale.ZH_HK to "外觀", Locale.ZH_TW to "外觀", Locale.JA_JP to "外観"),
+        "groupPerformance" to mapOf(Locale.ZH_CN to "性能", Locale.ZH_HK to "效能", Locale.ZH_TW to "效能", Locale.JA_JP to "パフォーマンス"),
+        "groupConversation" to mapOf(Locale.ZH_CN to "对话", Locale.ZH_HK to "對話", Locale.ZH_TW to "對話", Locale.JA_JP to "会話"),
+        "groupAbout" to mapOf(Locale.ZH_CN to "关于", Locale.ZH_HK to "關於", Locale.ZH_TW to "關於", Locale.JA_JP to "このアプリについて"),
         "theme" to mapOf(Locale.ZH_CN to "主题", Locale.ZH_HK to "主題", Locale.ZH_TW to "主題", Locale.JA_JP to "テーマ"),
         "themeDark" to mapOf(Locale.ZH_CN to "深色", Locale.ZH_HK to "深色", Locale.ZH_TW to "深色", Locale.JA_JP to "ダーク"),
         "themeLight" to mapOf(Locale.ZH_CN to "浅色", Locale.ZH_HK to "淺色", Locale.ZH_TW to "淺色", Locale.JA_JP to "ライト"),
         "themeSystem" to mapOf(Locale.ZH_CN to "跟随系统", Locale.ZH_HK to "跟隨系統", Locale.ZH_TW to "跟隨系統", Locale.JA_JP to "システムに従う"),
         "language" to mapOf(Locale.ZH_CN to "语言", Locale.ZH_HK to "語言", Locale.ZH_TW to "語言", Locale.JA_JP to "言語"),
-        "performanceMode" to mapOf(Locale.ZH_CN to "性能模式", Locale.ZH_HK to "效能模式", Locale.ZH_TW to "效能模式", Locale.JA_JP to "パフォーマンスモード"),
+        "liquidGlass" to mapOf(Locale.ZH_CN to "液态玻璃效果（实验性）", Locale.ZH_HK to "液態玻璃效果（實驗性）", Locale.ZH_TW to "液態玻璃效果（實驗性）", Locale.JA_JP to "リキッドグラス効果（実験的）"),
+        "liquidGlassDegradedHint" to mapOf(Locale.ZH_CN to "您的系统版本不支持液态玻璃效果，已降级为高斯模糊", Locale.ZH_HK to "您的系統版本不支援液態玻璃效果，已降級為高斯模糊", Locale.ZH_TW to "您的系統版本不支援液態玻璃效果，已降級為高斯模糊", Locale.JA_JP to "お使いのシステムバージョンはリキッドグラス効果に対応していません。ガウシアンぼかしに切り替えました"),
         "serviceStatus" to mapOf(Locale.ZH_CN to "服务状态", Locale.ZH_HK to "服務狀態", Locale.ZH_TW to "服務狀態", Locale.JA_JP to "サービス状態"),
         "connectivity" to mapOf(Locale.ZH_CN to "连通性", Locale.ZH_HK to "連線狀態", Locale.ZH_TW to "連線狀態", Locale.JA_JP to "接続状況"),
         "latency" to mapOf(Locale.ZH_CN to "延迟", Locale.ZH_HK to "延遲", Locale.ZH_TW to "延遲", Locale.JA_JP to "レイテンシ"),

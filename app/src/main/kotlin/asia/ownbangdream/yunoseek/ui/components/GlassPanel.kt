@@ -11,8 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
+import dev.chrisbanes.haze.hazeEffect
 
 /**
  * 基于 haze 的通用平面毛玻璃面板（spec 4.1，用于 TopBar/FAB/Dialog 等简单面板）。
@@ -33,7 +32,7 @@ fun GlassPanel(
     val hazeState = remember { HazeState() }
     Box(
         modifier = modifier
-            .hazeChild(
+            .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
                     blurRadius = blurRadius,

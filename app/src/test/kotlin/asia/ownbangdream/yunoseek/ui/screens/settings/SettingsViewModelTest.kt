@@ -2,7 +2,6 @@ package asia.ownbangdream.yunoseek.ui.screens.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.i18n.Locale
@@ -81,34 +80,12 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `cyclePerformanceMode cycles GLASS LITE AUTO GLASS`() = runTest(dispatcher) {
-        fakeRepo.settings.value = Settings(performanceMode = PerformanceMode.GLASS)
+    fun `toggleLiquidGlass flips boolean`() = runTest(dispatcher) {
+        fakeRepo.settings.value = Settings(liquidGlassEnabled = true)
         val vm = SettingsViewModel(fakeRepo)
         advanceUntilIdle()
-        vm.cyclePerformanceMode(); advanceUntilIdle()
-        assertThat(fakeRepo.settings.value.performanceMode).isEqualTo(PerformanceMode.LITE)
-        vm.cyclePerformanceMode(); advanceUntilIdle()
-        assertThat(fakeRepo.settings.value.performanceMode).isEqualTo(PerformanceMode.AUTO)
-        vm.cyclePerformanceMode(); advanceUntilIdle()
-        assertThat(fakeRepo.settings.value.performanceMode).isEqualTo(PerformanceMode.GLASS)
-    }
-
-    @Test
-    fun `toggleReasoning flips boolean`() = runTest(dispatcher) {
-        fakeRepo.settings.value = Settings(reasoningEnabled = false)
-        val vm = SettingsViewModel(fakeRepo)
-        advanceUntilIdle()
-        vm.toggleReasoning(); advanceUntilIdle()
-        assertThat(fakeRepo.settings.value.reasoningEnabled).isTrue()
-    }
-
-    @Test
-    fun `toggleWebSearch flips boolean`() = runTest(dispatcher) {
-        fakeRepo.settings.value = Settings(webSearchEnabled = false)
-        val vm = SettingsViewModel(fakeRepo)
-        advanceUntilIdle()
-        vm.toggleWebSearch(); advanceUntilIdle()
-        assertThat(fakeRepo.settings.value.webSearchEnabled).isTrue()
+        vm.toggleLiquidGlass(); advanceUntilIdle()
+        assertThat(fakeRepo.settings.value.liquidGlassEnabled).isFalse()
     }
 }
 
@@ -119,7 +96,7 @@ private class FakeSettingsRepository(
     override val settingsFlow: StateFlow<Settings> = settings.asStateFlow()
     override suspend fun setThemeMode(value: ThemeMode) { settings.value = settings.value.copy(themeMode = value) }
     override suspend fun setLocale(value: Locale) { settings.value = settings.value.copy(locale = value) }
-    override suspend fun setPerformanceMode(value: PerformanceMode) { settings.value = settings.value.copy(performanceMode = value) }
     override suspend fun setReasoningEnabled(value: Boolean) { settings.value = settings.value.copy(reasoningEnabled = value) }
     override suspend fun setWebSearchEnabled(value: Boolean) { settings.value = settings.value.copy(webSearchEnabled = value) }
+    override suspend fun setLiquidGlassEnabled(value: Boolean) { settings.value = settings.value.copy(liquidGlassEnabled = value) }
 }

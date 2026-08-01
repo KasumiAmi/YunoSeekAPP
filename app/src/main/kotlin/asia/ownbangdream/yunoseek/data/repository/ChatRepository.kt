@@ -99,6 +99,13 @@ class ChatRepository(
         conversationDao.deleteById(id)
     }
 
+    /**
+     * 读取会话绑定的角色 key（创建时固定，切换角色不改写，对齐 RN store.ts）。
+     * 用于点击会话时把全局 currentProfileKey 同步到该会话绑定的角色。
+     */
+    suspend fun getConversationProfileKey(id: String): String? =
+        conversationDao.getById(id)?.profileKey
+
     // ===== Message 操作 =====
 
     fun observeMessages(conversationId: String): Flow<List<MessageEntity>> =

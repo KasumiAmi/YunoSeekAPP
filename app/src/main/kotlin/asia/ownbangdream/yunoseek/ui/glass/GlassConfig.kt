@@ -1,22 +1,24 @@
 package asia.ownbangdream.yunoseek.ui.glass
 
 import android.os.Build
-import androidx.compose.ui.graphics.Color
-import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
- * 液态玻璃折射参数（lyricon 同款架构，spec 4.2）。
+ * 液态玻璃 SDF 折射参数（对齐 lyricon `Lens.kt` 语义）。
  *
- * @param distortion UV 偏移强度（折射位移），0 = 无折射
- * @param chromaticAberration R/B 通道分离强度（色差），0 = 无色差
- * @param specularStrength 重力高光强度，0 = 无高光
- * @param tintColor 主题色 tint，null = 不 tint
+ * @param refractionHeight 边缘折射带宽度（rim band）。越宽折射影响的边缘区域越大。
+ * @param refractionAmount 折射位移量。越大透镜扭曲越强。
+ * @param blurRadius 背景模糊半径（drawBackdrop 的 blur）。
+ * @param depthEffect 启用角落凸起立体感（向心法线分量，让四角折射更强）。
+ * @param chromaticAberration 色散强度。0 关闭，0.1 微弱，0.2 Apple-pill 风，0.3+ 明显彩虹。
  */
 data class LiquidGlassConfig(
-    val distortion: Float = 0.15f,
-    val chromaticAberration: Float = 0.5f,
-    val specularStrength: Float = 0.3f,
-    val tintColor: Color? = null
+    val refractionHeight: Dp = 24.dp,
+    val refractionAmount: Dp = 24.dp,
+    val blurRadius: Dp = 4.dp,
+    val depthEffect: Boolean = true,
+    val chromaticAberration: Float = 0.15f,
 )
 
 /**
@@ -25,16 +27,12 @@ data class LiquidGlassConfig(
 fun isRuntimeShaderSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
- * 判断当前是否应启用 AGSL 折射（综合 SDK 版本 + PerformanceMode）。
+ * 判断当前是否应启用 AGSL 折射（综合液态玻璃开关 + SDK 版本）。
  *
- * - GLASS：API 33+ 启用，29-32 降级 haze
- * - LITE：始终禁用（仅 haze blur，性能优先）
- * - AUTO：API 33+ 启用（当前等同 GLASS），29-32 降级
+ * - 液态玻璃开关关闭：始终禁用（降级为高斯模糊）
+ * - 液态玻璃开关开启：API 33+ 启用 AGSL 折射，API < 33 降级为高斯模糊（无折射）
  */
-fun isAgslEnabled(sdkInt: Int, performanceMode: PerformanceMode): Boolean {
-    val sdkSupported = sdkInt >= 33
-    return when (performanceMode) {
-        PerformanceMode.LITE -> false
-        PerformanceMode.GLASS, PerformanceMode.AUTO -> sdkSupported
-    }
+fun isAgslEnabled(sdk: Int, liquidGlassEnabled: Boolean): Boolean {
+    if (!liquidGlassEnabled) return false
+    return sdk >= 33
 }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -60,7 +63,6 @@ import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
 import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 import coil.compose.AsyncImage
-import dev.chrisbanes.haze.HazeState
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -82,33 +84,54 @@ fun ConversationSidebar(
     onSettings: () -> Unit,
     onOpenArchive: () -> Unit = {},
     onOpenWebVersion: () -> Unit = {},
-    hazeState: HazeState,
-    agslEnabled: Boolean = false
+    backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
+    agslEnabled: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     // RN: width = min(300, screenWidth * 0.8)
     val sidebarWidth = minOf(300.dp, screenWidth * 0.8f)
 
+    val isDark = isSystemInDarkTheme()
+    val sidebarShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
+    val sidebarBorder = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
+
+    // 与 Composer/胶囊同款 liquidGlass：agslEnabled 时折射+模糊，否则半透明背景色 fallback
+    val glassModifier = if (agslEnabled) {
+        Modifier
+            .shadow(2.dp, sidebarShape)
+            .liquidGlass(
+                backdrop = backdrop,
+                shape = sidebarShape,
+                config = LiquidGlassConfig(
+                    refractionHeight = 20.dp,
+                    refractionAmount = 16.dp,
+                    blurRadius = 4.dp,
+                    depthEffect = false,
+                    chromaticAberration = 0f,
+                ),
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+            )
+            .clip(sidebarShape)
+            .border(1.5.dp, sidebarBorder, sidebarShape)
+    } else {
+        Modifier
+            .shadow(2.dp, sidebarShape)
+            .clip(sidebarShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .border(1.5.dp, sidebarBorder, sidebarShape)
+    }
+
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxHeight()
             .width(sidebarWidth)
-            // Removed opaque background — tint is now provided by hazeChild via liquidGlass
-            // so the refracted background remains visible through the layer.
-            .liquidGlass(
-                hazeState = hazeState,
-                config = LiquidGlassConfig(
-                    distortion = 0.3f,
-                    chromaticAberration = 1.2f,
-                    specularStrength = 0.8f,
-                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                ),
-                agslEnabled = agslEnabled
-            )
+            .then(glassModifier)
     ) {
         // ── Header ───────────────────────────────────────────
         Row(
             modifier = Modifier
+                .statusBarsPadding()
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,9 @@ import asia.ownbangdream.yunoseek.data.repository.ApkUpdateRepository
 import asia.ownbangdream.yunoseek.i18n.I18n
 import asia.ownbangdream.yunoseek.ui.navigation.AppNavHost
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
+import asia.ownbangdream.yunoseek.ui.profile.Profiles
+import asia.ownbangdream.yunoseek.ui.screens.Splash
+import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
 import asia.ownbangdream.yunoseek.ui.theme.YunoSeekTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -76,8 +80,19 @@ class MainActivity : ComponentActivity() {
                         val startDestination = if (settings.firstLaunch) Routes.MIGRATION else Routes.CHAT
                         AppNavHost(navController = navController, startDestination = startDestination)
                         if (showSplash) {
-                            asia.ownbangdream.yunoseek.ui.splash.AppSplash(
-                                onFinished = { showSplash = false }
+                            val systemDark = isSystemInDarkTheme()
+                            val isDark = when (settings.themeMode) {
+                                ThemeMode.LIGHT -> false
+                                ThemeMode.DARK -> true
+                                ThemeMode.SYSTEM -> systemDark
+                            }
+                            val profile = remember(settings.currentProfileKey) {
+                                Profiles.getByKey(settings.currentProfileKey) ?: Profiles.YUNO
+                            }
+                            Splash(
+                                profile = profile,
+                                isDark = isDark,
+                                onDone = { showSplash = false }
                             )
                         }
 

@@ -77,7 +77,9 @@ fun ConversationList(
     messages: List<MessageEntity>,
     isStreaming: Boolean,
     profile: Profile?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp
 ) {
     val listState = rememberLazyListState()
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -105,7 +107,8 @@ fun ConversationList(
         state = listState,
         modifier = modifier.fillMaxSize(),
         // RN: messages have 14dp horizontal padding from screen edge, 4dp vertical margin
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        // bottomPadding: 让最后一条消息能滚到 Composer overlay 上方完整可见，消息列表本身延伸到 Composer 下方（透过液态玻璃可见）
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = topPadding + 4.dp, bottom = bottomPadding + 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         itemsIndexed(messages, key = { _, m -> m.id }) { index, message ->

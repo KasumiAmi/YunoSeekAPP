@@ -17,7 +17,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
@@ -40,9 +42,7 @@ class ChatViewModelConversationTest {
     }
 
     @Test
-    fun `newConversation creates conversation and selects it`() = runTest(dispatcher) {
-        whenever(repo.createConversation("yuno")).thenReturn("conv-1")
-        whenever(repo.observeMessages("conv-1")).thenReturn(flowOf(emptyList()))
+    fun `newConversation clears selection to show empty state`() = runTest(dispatcher) {
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
 
@@ -52,14 +52,16 @@ class ChatViewModelConversationTest {
         vm.newConversation()
         advanceUntilIdle()
 
-        verify(repo).createConversation("yuno")
-        assertThat(vm.uiState.value.selectedConversationId).isEqualTo("conv-1")
+        // B3: newConversation 不再立即创建对话，而是置 null 显示 empty state，等首条消息时才创建
+        verify(repo, never()).createConversation(any())
+        assertThat(vm.uiState.value.selectedConversationId).isNull()
     }
 
     @Test
     fun `selectConversation updates selectedConversationId`() = runTest(dispatcher) {
         whenever(repo.observeMessages("conv-2")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(repo.getConversationProfileKey("conv-2")).thenReturn(null)
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
 
         val vm = ChatViewModel(repo, settings)
@@ -69,6 +71,42 @@ class ChatViewModelConversationTest {
         advanceUntilIdle()
 
         assertThat(vm.uiState.value.selectedConversationId).isEqualTo("conv-2")
+    }
+
+    @Test
+    fun `selectConversation syncs currentProfileKey to conversation binding`() = runTest(dispatcher) {
+        whenever(repo.observeMessages("conv-3")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(repo.getConversationProfileKey("conv-3")).thenReturn("miyako")
+        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(currentProfileKey = "yuno")))
+
+        val vm = ChatViewModel(repo, settings)
+        advanceUntilIdle()
+
+        vm.selectConversation("conv-3")
+        advanceUntilIdle()
+
+        // 点击会话时全局 currentProfileKey 切到该会话绑定的角色（驱动主题色 + currentProfile）
+        verify(settings).setCurrentProfileKey("miyako")
+        assertThat(vm.uiState.value.selectedConversationId).isEqualTo("conv-3")
+    }
+
+    @Test
+    fun `selectConversation does not sync profile when key missing or invalid`() = runTest(dispatcher) {
+        whenever(repo.observeMessages("conv-x")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(repo.getConversationProfileKey("conv-x")).thenReturn("not-a-real-profile")
+        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(currentProfileKey = "yuno")))
+
+        val vm = ChatViewModel(repo, settings)
+        advanceUntilIdle()
+
+        vm.selectConversation("conv-x")
+        advanceUntilIdle()
+
+        // 无效 key 不应改写全局 currentProfileKey
+        verify(settings, never()).setCurrentProfileKey(any())
+        assertThat(vm.uiState.value.selectedConversationId).isEqualTo("conv-x")
     }
 
     @Test

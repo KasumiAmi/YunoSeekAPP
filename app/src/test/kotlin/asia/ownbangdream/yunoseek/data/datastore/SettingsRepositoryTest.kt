@@ -43,7 +43,6 @@ class SettingsRepositoryTest {
         assertThat(settings.reasoningEnabled).isFalse()
         assertThat(settings.webSearchEnabled).isFalse()
         assertThat(settings.reasoningEffort).isEqualTo("medium")
-        assertThat(settings.performanceMode).isEqualTo(PerformanceMode.GLASS)
         assertThat(settings.handoffToken).isNull()
         assertThat(settings.announcementSeen).isNull()
         assertThat(settings.firstLaunch).isTrue()
@@ -89,13 +88,6 @@ class SettingsRepositoryTest {
         repo.setReasoningEffort("high")
         val settings = repo.settingsFlow.first()
         assertThat(settings.reasoningEffort).isEqualTo("high")
-    }
-
-    @Test
-    fun `setPerformanceMode persists and emits new value`(): Unit = runTest {
-        repo.setPerformanceMode(PerformanceMode.LITE)
-        val settings = repo.settingsFlow.first()
-        assertThat(settings.performanceMode).isEqualTo(PerformanceMode.LITE)
     }
 
     @Test

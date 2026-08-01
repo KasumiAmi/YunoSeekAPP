@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -69,6 +70,7 @@ fun ProfileModal(
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             // Decorative character illustration, bottom-end corner (behind content)
+            // 对齐 RN 原版：opacity 0.2
             AsyncImage(
                 model = profile.backgroundImage,
                 contentDescription = null,
@@ -76,19 +78,8 @@ fun ProfileModal(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(width = 180.dp, height = 260.dp)
+                    .alpha(0.2f)
             )
-
-            // Close button, top-end corner
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.align(Alignment.TopEnd)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
             // Scrollable content
             Column(
@@ -149,6 +140,19 @@ fun ProfileModal(
                 BioRow(label = t("bioMeta"), value = bio.meta, brandColor = brandColor)
                 BioRow(label = t("bioLikes"), value = bio.likes, brandColor = brandColor)
                 BioRow(label = t("bioTrivia"), value = bio.trivia, brandColor = brandColor)
+            }
+
+            // Close button, top-end corner
+            // 声明在 Column 之后，确保 z-order 在最上层（修复点击被 Column 滚动容器拦截的问题）
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.align(Alignment.TopEnd)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

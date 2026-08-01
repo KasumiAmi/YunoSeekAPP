@@ -2,7 +2,6 @@ package asia.ownbangdream.yunoseek.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.i18n.Locale
@@ -41,20 +40,7 @@ class SettingsViewModel @Inject constructor(
         repo.setLocale(next)
     }
 
-    fun cyclePerformanceMode() = viewModelScope.launch {
-        val next = when (state.value.performanceMode) {
-            PerformanceMode.GLASS -> PerformanceMode.LITE
-            PerformanceMode.LITE -> PerformanceMode.AUTO
-            PerformanceMode.AUTO -> PerformanceMode.GLASS
-        }
-        repo.setPerformanceMode(next)
-    }
-
-    fun toggleReasoning() = viewModelScope.launch {
-        repo.setReasoningEnabled(!state.value.reasoningEnabled)
-    }
-
-    fun toggleWebSearch() = viewModelScope.launch {
-        repo.setWebSearchEnabled(!state.value.webSearchEnabled)
+    fun toggleLiquidGlass() = viewModelScope.launch {
+        repo.setLiquidGlassEnabled(!state.value.liquidGlassEnabled)
     }
 }

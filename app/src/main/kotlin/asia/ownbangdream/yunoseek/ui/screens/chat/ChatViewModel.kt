@@ -2,7 +2,6 @@ package asia.ownbangdream.yunoseek.ui.screens.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
@@ -39,7 +38,9 @@ data class ChatUiState(
     val error: String? = null,
     val currentProfile: Profile? = null,
     val welcomeTitle: String = "",
-    val performanceMode: PerformanceMode = PerformanceMode.GLASS
+    val liquidGlassEnabled: Boolean = true,
+    val reasoningEnabled: Boolean = false,
+    val webSearchEnabled: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -91,22 +92,39 @@ class ChatViewModel @Inject constructor(
         state.copy(
             currentProfile = profile,
             welcomeTitle = profile?.let { welcomeTitleForProfile(it) } ?: "",
-            performanceMode = s.performanceMode
+            liquidGlassEnabled = s.liquidGlassEnabled,
+            reasoningEnabled = s.reasoningEnabled,
+            webSearchEnabled = s.webSearchEnabled
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatUiState())
 
     private var streamJob: Job? = null
 
     fun selectConversation(id: String) {
+        // 立即切换选中态以保证 UI 响应；角色同步在协程中完成
         _selectedConversationId.value = id
+        viewModelScope.launch {
+            // 对齐 RN store.ts setActiveConversation：点击会话时把全局 currentProfileKey
+            // 同步为该会话绑定的角色（创建时固定，shuffleProfile 不改写已有绑定）。
+            // 全局 currentProfileKey 驱动 MainActivity 的主题色与 uiState.currentProfile，
+            // 因此这里同步后主题色与聊天对象都会切到该会话绑定的角色。
+            val boundKey = chatRepository.getConversationProfileKey(id)
+            if (boundKey != null && Profiles.getByKey(boundKey) != null) {
+                settingsRepository.setCurrentProfileKey(boundKey)
+            }
+        }
     }
 
     fun newConversation() {
-        viewModelScope.launch {
-            val profileKey = settingsRepository.settingsFlow.first().currentProfileKey
-            val id = chatRepository.createConversation(profileKey)
-            _selectedConversationId.value = id
-        }
+        _selectedConversationId.value = null
+    }
+
+    fun toggleReasoning() = viewModelScope.launch {
+        settingsRepository.setReasoningEnabled(!uiState.value.reasoningEnabled)
+    }
+
+    fun toggleWebSearch() = viewModelScope.launch {
+        settingsRepository.setWebSearchEnabled(!uiState.value.webSearchEnabled)
     }
 
     fun deleteConversation(id: String) {

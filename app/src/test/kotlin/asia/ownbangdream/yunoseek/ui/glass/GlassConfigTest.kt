@@ -1,51 +1,41 @@
 package asia.ownbangdream.yunoseek.ui.glass
 
-import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
+import androidx.compose.ui.unit.dp
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class GlassConfigTest {
 
     @Test
-    fun `isRuntimeShaderSupported returns true when SDK at least 33`() {
-        assertThat(isAgslEnabled(sdkInt = 33, performanceMode = PerformanceMode.GLASS)).isTrue()
-        assertThat(isAgslEnabled(sdkInt = 34, performanceMode = PerformanceMode.GLASS)).isTrue()
+    fun `isAgslEnabled returns true when SDK at least 33 and liquidGlassEnabled`() {
+        assertThat(isAgslEnabled(sdk = 33, liquidGlassEnabled = true)).isTrue()
+        assertThat(isAgslEnabled(sdk = 34, liquidGlassEnabled = true)).isTrue()
     }
 
     @Test
-    fun `isRuntimeShaderSupported returns false when SDK below 33`() {
-        assertThat(isAgslEnabled(sdkInt = 29, performanceMode = PerformanceMode.GLASS)).isFalse()
-        assertThat(isAgslEnabled(sdkInt = 32, performanceMode = PerformanceMode.GLASS)).isFalse()
+    fun `isAgslEnabled returns false when SDK below 33`() {
+        assertThat(isAgslEnabled(sdk = 29, liquidGlassEnabled = true)).isFalse()
+        assertThat(isAgslEnabled(sdk = 32, liquidGlassEnabled = true)).isFalse()
     }
 
     @Test
-    fun `LITE mode always disables AGSL regardless of SDK`() {
-        assertThat(isAgslEnabled(sdkInt = 33, performanceMode = PerformanceMode.LITE)).isFalse()
-        assertThat(isAgslEnabled(sdkInt = 29, performanceMode = PerformanceMode.LITE)).isFalse()
+    fun `isAgslEnabled returns false when SDK is 33+ but liquidGlassEnabled false`() {
+        assertThat(isAgslEnabled(sdk = 33, liquidGlassEnabled = false)).isFalse()
+        assertThat(isAgslEnabled(sdk = 34, liquidGlassEnabled = false)).isFalse()
     }
 
     @Test
-    fun `GLASS mode enables AGSL only on API 33+`() {
-        assertThat(isAgslEnabled(sdkInt = 33, performanceMode = PerformanceMode.GLASS)).isTrue()
-        assertThat(isAgslEnabled(sdkInt = 32, performanceMode = PerformanceMode.GLASS)).isFalse()
-    }
-
-    @Test
-    fun `AUTO mode on API 33+ treated as GLASS (enables AGSL)`() {
-        assertThat(isAgslEnabled(sdkInt = 33, performanceMode = PerformanceMode.AUTO)).isTrue()
-    }
-
-    @Test
-    fun `AUTO mode on API below 33 treated as LITE (disables AGSL)`() {
-        assertThat(isAgslEnabled(sdkInt = 29, performanceMode = PerformanceMode.AUTO)).isFalse()
+    fun `isAgslEnabled returns false when both SDK below 33 and liquidGlassEnabled false`() {
+        assertThat(isAgslEnabled(sdk = 29, liquidGlassEnabled = false)).isFalse()
     }
 
     @Test
     fun `LiquidGlassConfig has sensible defaults`() {
         val config = LiquidGlassConfig()
-        assertThat(config.distortion).isEqualTo(0.15f)
-        assertThat(config.chromaticAberration).isEqualTo(0.5f)
-        assertThat(config.specularStrength).isEqualTo(0.3f)
-        assertThat(config.tintColor).isNull()
+        assertThat(config.refractionHeight).isEqualTo(24.dp)
+        assertThat(config.refractionAmount).isEqualTo(24.dp)
+        assertThat(config.blurRadius).isEqualTo(4.dp)
+        assertThat(config.depthEffect).isTrue()
+        assertThat(config.chromaticAberration).isEqualTo(0.15f)
     }
 }

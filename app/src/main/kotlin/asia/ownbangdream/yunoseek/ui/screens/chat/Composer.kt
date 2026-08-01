@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
@@ -59,9 +61,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.glass.InnerShadow
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
+import asia.ownbangdream.yunoseek.ui.glass.innerShadow
 import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
-import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun Composer(
@@ -77,8 +80,7 @@ fun Composer(
     brandColor: Color,
     brandContrast: Color = Color.White,
     modifier: Modifier = Modifier,
-    hazeState: HazeState,
-    agslEnabled: Boolean = false
+    backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val haptic = LocalHapticFeedback.current
@@ -106,44 +108,44 @@ fun Composer(
     }
     val sheetBorder = cardBorder
 
+    val cardShape = RoundedCornerShape(20.dp)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
+            .shadow(2.dp, cardShape)
+            // miuix drawBackdrop + SDF lens 折射：背景内容在同一上下文被折射
             .liquidGlass(
-                hazeState = hazeState,
+                backdrop = backdrop,
+                shape = cardShape,
                 config = LiquidGlassConfig(
-                    distortion = 0.3f,
-                    chromaticAberration = 1.2f,
-                    specularStrength = 0.8f,
-                    tintColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                    refractionHeight = 20.dp,
+                    refractionAmount = 16.dp,
+                    blurRadius = 4.dp,        // 回退到 4dp（8dp 闪烁+折射异常）
+                    depthEffect = false,
+                    chromaticAberration = 0f,
                 ),
-                agslEnabled = agslEnabled
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
             )
     ) {
         // ----- Input card -----
+        // liquidGlass 在外层 Column 提供折射背景；内层 Box 只做 clip+border+padding，不叠 shadow/background
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 4.dp,
-                    shape = RoundedCornerShape(20.dp),
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.2f else 0.06f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.2f else 0.06f)
-                )
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+                .clip(cardShape)
+                .border(1.5.dp, cardBorder, cardShape)
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)
         ) {
             Column {
-                // ----- Text input (plain, no outline) -----
-                val scrollState = rememberScrollState()
-                BasicTextField(
-                    value = text,
-                    onValueChange = { if (it.length <= 8000) onTextChange(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
+            // ----- Text input (plain, no outline) -----
+            val scrollState = rememberScrollState()
+            BasicTextField(
+                value = text,
+                onValueChange = { if (it.length <= 8000) onTextChange(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
                         .heightIn(max = 120.dp)
                         .verticalScroll(scrollState)
                         .padding(vertical = 2.dp),

@@ -1,86 +1,82 @@
 package asia.ownbangdream.yunoseek.ui.glass
 
-import android.graphics.RenderEffect
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import asia.ownbangdream.yunoseek.data.datastore.PerformanceMode
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeChild
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
 
 /**
- * 液态玻璃 Modifier（spec 4.3）。
+ * 液态玻璃 Modifier（基于 miuix-blur drawBackdrop，复刻 lyricon 架构）。
  *
- * 核心架构（修复"无视觉效果"问题）：
- * RenderEffect 是 post-process，只能折射 graphicsLayer 自身像素，无法"看穿"到 layer 后的屏幕内容。
- * 因此先用 [hazeChild] 把背景内容（来自共享的 [hazeState] source）拉到 layer 中（半透明），
- * 再叠加 [RenderEffect] 进行折射。这样 layer 内有真实背景内容可供折射，效果可见。
+ * 与旧 haze 版本的根本区别：drawBackdrop 在**同一绘制上下文**采样背景并依次应用
+ * vibrancy → blur → lens（SDF 折射），折射直接作用到采样的背景内容上。
+ * haze 架构下折射只能作用到子组件，背景不折射。
  *
- * - API 33+ 且 PerformanceMode 允许：hazeChild（轻量模糊+半透明 tint）→ AGSL [RefractionShader] via [RenderEffect]
- * - 否则（API 29-32 或 LITE 模式）：仅 hazeChild（强模糊 + 不透明 tint），纯毛玻璃无折射
- *
- * @param hazeState 与背景 haze source 共享的 state（调用方需与 `.haze(state = ...)` 使用同一实例）
- * @param config 折射参数（distortion / chromaticAberration / specularStrength / tintColor）
- * @param agslEnabled 是否启用 AGSL 路径（由调用方通过 [isAgslEnabled] 判断后传入）
+ * @param backdrop miuix Backdrop（调用方用 rememberLayerBackdrop() 创建，主内容用 layerBackdrop(backdrop) 注册为源）
+ * @param shape 面板形状（CornerBasedShape），lens 用其圆角半径做 SDF
+ * @param config SDF 折射参数
+ * @param containerColor 表面色（onDrawSurface 的 drawRect 颜色，半透明）
  */
 @Composable
 fun Modifier.liquidGlass(
-    hazeState: HazeState,
+    backdrop: Backdrop,
+    shape: CornerBasedShape,
     config: LiquidGlassConfig = LiquidGlassConfig(),
-    agslEnabled: Boolean = isAgslEnabled(android.os.Build.VERSION.SDK_INT, currentPerformanceMode())
+    containerColor: Color = Color.Transparent,
 ): Modifier {
-    val tintColor = config.tintColor ?: Color.Transparent
+    val density = this.let { androidx.compose.ui.platform.LocalDensity.current }
+    val refractionHeightPx = with(density) { config.refractionHeight.toPx() }
+    val refractionAmountPx = with(density) { config.refractionAmount.toPx() }
+    // ForceOpaque 填充色用主题 surface 色，深浅色模式都与背景协调（纯黑在浅色模式显暗）。
+    val fillColor = MaterialTheme.colorScheme.surface
 
-    return if (agslEnabled && isRuntimeShaderSupported()) {
-        val shader = remember { RefractionShader() }
-        val density = LocalDensity.current
-        remember(config, density) {
-            shader.setConfig(config)
-            shader.setLightDir()
-            true
-        }
-        val renderEffect = remember(config) {
-            RenderEffect
-                .createRuntimeShaderEffect(shader.asShader(), "content")
-                .asComposeRenderEffect()
-        }
-        // 1. 先用 hazeChild 把背景内容画进 layer（极轻 blur，保持背景清晰供折射）
-        // 2. 再用 graphicsLayer 应用 RenderEffect 折射 layer 内容
-        // 注意：hazeChild 必须在 graphicsLayer 之前应用；blurRadius 极小以突出折射质感
-        this
-            .hazeChild(
-                state = hazeState,
-                style = HazeStyle(
-                    blurRadius = 1.dp,
-                    tint = HazeTint(tintColor)
-                )
-            )
-            .graphicsLayer {
-                shader.setResolution(size.width, size.height)
-                clip = true
-                this.renderEffect = renderEffect
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            vibrancy()
+            // 修复方块根因：blur shader 的 color.rgb/color.a 除法在半透明边缘（layer padding
+            // 区域采样到透明像素 alpha=0）放大 RGB 成文字色方块。lyricon 不受影响是因为其
+            // backdrop 内容填满整个 layer（alpha=1.0）。YunoSeekAPP Composer 在屏幕底部，
+            // padding 区域采样到导航栏透明区。
+            // ForceOpaque：blur 之前强制 alpha=1.0，让 blur 的除法不放大。
+            runtimeShaderEffect(
+                key = "ForceOpaque",
+                shaderString = """
+                    uniform shader child;
+                    uniform float4 fillColor;
+                    half4 main(float2 xy) {
+                        half4 c = child.eval(xy);
+                        if (c.a < 0.001) return half4(fillColor);
+                        return half4(c.rgb / c.a, 1.0);
+                    }
+                """,
+                uniformShaderName = "child",
+            ) {
+                setFloatUniform("fillColor", fillColor.red, fillColor.green, fillColor.blue, 1f)
             }
-    } else {
-        // 降级：仅 hazeChild 纯毛玻璃，强模糊 + 半透明白 tint（API 29-32 或 LITE）
-        this.hazeChild(
-            state = hazeState,
-            style = HazeStyle(
-                blurRadius = 20.dp,
-                tint = HazeTint(tintColor.takeIf { it != Color.Transparent } ?: Color.White.copy(alpha = 0.6f))
+            blur(with(density) { config.blurRadius.toPx() }, with(density) { config.blurRadius.toPx() })
+            lens(
+                refractionHeight = refractionHeightPx,
+                refractionAmount = refractionAmountPx,
+                depthEffect = config.depthEffect,
+                chromaticAberration = config.chromaticAberration,
             )
-        )
-    }
-}
-
-@Composable
-private fun currentPerformanceMode(): PerformanceMode {
-    // 默认 GLASS；实际集成时由 ChatScreen 通过 Hilt 注入的 Settings 传入 agslEnabled 参数
-    return PerformanceMode.GLASS
+        },
+        onDrawSurface = {
+            if (containerColor != Color.Transparent) {
+                drawRect(containerColor)
+            }
+        },
+    )
 }
