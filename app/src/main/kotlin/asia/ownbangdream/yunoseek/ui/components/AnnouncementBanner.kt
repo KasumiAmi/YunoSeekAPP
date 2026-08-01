@@ -1,6 +1,7 @@
 package asia.ownbangdream.yunoseek.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,12 +10,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +61,9 @@ internal fun announcementDisplayDate(announcement: AnnouncementDto): String {
     }.orEmpty()
 }
 
+internal fun AnnouncementUiState.announcementsForDisplay(): List<AnnouncementDto> =
+    history.ifEmpty { listOfNotNull(announcement) }
+
 @Composable
 fun AnnouncementBanner(
     state: AnnouncementUiState,
@@ -69,6 +74,7 @@ fun AnnouncementBanner(
 ) {
     val item = state.announcement ?: return
     if (state.bannerDismissed) return
+    val history = state.announcementsForDisplay()
 
     val title = announcementDisplayTitle(item, t("announcement"))
     Surface(
@@ -124,33 +130,51 @@ fun AnnouncementBanner(
             onDismissRequest = onCloseDetails,
             title = { Text(t("announcement")) },
             text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState())
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp, max = 440.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = announcementDisplayTitle(item, t("announcement")),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    announcementDisplayDate(item).takeIf { it.isNotEmpty() }?.let { date ->
-                        Text(
-                            text = t("announcementUpdated", mapOf("time" to date)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    val body = HtmlCompat.fromHtml(
-                        item.content,
-                        HtmlCompat.FROM_HTML_MODE_COMPACT
-                    ).toString().replace("**", "").trim()
-                    if (body.isNotEmpty()) {
-                        Text(
-                            text = body,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 12.dp)
-                        )
+                    itemsIndexed(
+                        items = history,
+                        key = { index, entry ->
+                            "$index:${announcementIdentity(entry) ?: "announcement"}"
+                        }
+                    ) { index, entry ->
+                        Column {
+                            Text(
+                                text = announcementDisplayTitle(entry, t("announcement")),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            announcementDisplayDate(entry).takeIf { it.isNotEmpty() }?.let { date ->
+                                Text(
+                                    text = t("announcementUpdated", mapOf("time" to date)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                            val body = HtmlCompat.fromHtml(
+                                entry.content,
+                                HtmlCompat.FROM_HTML_MODE_COMPACT
+                            ).toString().replace("**", "").trim()
+                            if (body.isNotEmpty()) {
+                                Text(
+                                    text = body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(top = 12.dp)
+                                )
+                            }
+                            if (index < history.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
+                        }
                     }
                 }
             },

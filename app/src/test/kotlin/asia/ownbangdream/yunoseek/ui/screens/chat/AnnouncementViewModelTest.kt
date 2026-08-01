@@ -54,6 +54,26 @@ class AnnouncementViewModelTest {
     }
 
     @Test
+    fun `successful refresh exposes complete history and newest announcement`() = runTest(dispatcher) {
+        val latest = AnnouncementDto("a1", "Latest", "Body 1", updatedAt = 30L)
+        val older = AnnouncementDto("a2", "Older", "Body 2", updatedAt = 20L)
+        whenever(repository.getAnnouncement()).thenReturn(
+            AnnouncementDto(
+                title = latest.title,
+                content = latest.content,
+                updatedAt = latest.updatedAt,
+                announcements = listOf(latest, older)
+            )
+        )
+        val vm = AnnouncementViewModel(repository, settingsRepository)
+
+        runCurrent()
+
+        assertThat(vm.state.value.announcement).isEqualTo(latest)
+        assertThat(vm.state.value.history).containsExactly(latest, older)
+    }
+
+    @Test
     fun `refresh failure keeps previous announcement`() = runTest(dispatcher) {
         val item = AnnouncementDto("a1", "Title", "Body", "2026-08-01")
         whenever(repository.getAnnouncement()).thenReturn(item)

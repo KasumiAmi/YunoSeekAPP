@@ -1,6 +1,7 @@
 package asia.ownbangdream.yunoseek.ui.components
 
 import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
+import asia.ownbangdream.yunoseek.ui.screens.chat.AnnouncementUiState
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -33,5 +34,20 @@ class AnnouncementBannerTest {
         )
 
         assertThat(announcementDisplayDate(item)).isEqualTo("2026-07-28 01:39")
+    }
+
+    @Test
+    fun `display title supports older history entries`() {
+        val older = AnnouncementDto(content = "<p>Older <b>body</b></p>")
+
+        assertThat(announcementDisplayTitle(older, "公告")).isEqualTo("Older body")
+    }
+
+    @Test
+    fun `display history falls back to current announcement when history is absent`() {
+        val current = AnnouncementDto("a1", "Current", "Body")
+
+        assertThat(AnnouncementUiState(announcement = current).announcementsForDisplay())
+            .containsExactly(current)
     }
 }

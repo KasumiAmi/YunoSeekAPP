@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 
 data class AnnouncementUiState(
     val announcement: AnnouncementDto? = null,
+    val history: List<AnnouncementDto> = emptyList(),
     val unread: Boolean = false,
     val bannerDismissed: Boolean = false,
     val detailVisible: Boolean = false,
@@ -32,22 +33,24 @@ class AnnouncementViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
-    private val announcement = MutableStateFlow<AnnouncementDto?>(null)
+    private val announcementHistory = MutableStateFlow<List<AnnouncementDto>>(emptyList())
     private val dismissedIdentity = MutableStateFlow<String?>(null)
     private val detailVisible = MutableStateFlow(false)
     private val loading = MutableStateFlow(false)
     private val refreshMutex = Mutex()
 
     val state: StateFlow<AnnouncementUiState> = combine(
-        announcement,
+        announcementHistory,
         dismissedIdentity,
         detailVisible,
         loading,
         settingsRepository.settingsFlow
-    ) { item, dismissed, details, isLoading, settings ->
-        val identity = announcementIdentity(item)
+    ) { items, dismissed, details, isLoading, settings ->
+        val latest = items.firstOrNull()
+        val identity = announcementIdentity(latest)
         AnnouncementUiState(
-            announcement = item,
+            announcement = latest,
+            history = items,
             unread = identity != null && identity != settings.announcementSeen,
             bannerDismissed = identity != null && identity == dismissed,
             detailVisible = details,
@@ -69,7 +72,7 @@ class AnnouncementViewModel @Inject constructor(
 
     fun openDetails() {
         detailVisible.value = true
-        val identity = announcementIdentity(announcement.value) ?: return
+        val identity = announcementIdentity(announcementHistory.value.firstOrNull()) ?: return
         viewModelScope.launch {
             runCatching { settingsRepository.setAnnouncementSeen(identity) }
         }
@@ -80,17 +83,17 @@ class AnnouncementViewModel @Inject constructor(
     }
 
     fun dismissBanner() {
-        dismissedIdentity.value = announcementIdentity(announcement.value)
+        dismissedIdentity.value = announcementIdentity(announcementHistory.value.firstOrNull())
     }
 
     private suspend fun refreshNow() {
         refreshMutex.withLock {
             loading.value = true
             try {
-                val next = chatRepository.getAnnouncement().currentAnnouncement()
-                val previousIdentity = announcementIdentity(announcement.value)
-                val nextIdentity = announcementIdentity(next)
-                announcement.value = next
+                val next = chatRepository.getAnnouncement().toAnnouncementHistory()
+                val previousIdentity = announcementIdentity(announcementHistory.value.firstOrNull())
+                val nextIdentity = announcementIdentity(next.firstOrNull())
+                announcementHistory.value = next
                 if (previousIdentity != nextIdentity) {
                     dismissedIdentity.value = null
                 }
@@ -104,10 +107,4 @@ class AnnouncementViewModel @Inject constructor(
         }
     }
 
-}
-
-private fun AnnouncementDto.currentAnnouncement(): AnnouncementDto? {
-    announcements.firstOrNull { it.id.isNotBlank() || it.title.isNotBlank() || it.content.isNotBlank() }
-        ?.let { return it }
-    return takeIf { id.isNotBlank() || title.isNotBlank() || content.isNotBlank() }
 }
