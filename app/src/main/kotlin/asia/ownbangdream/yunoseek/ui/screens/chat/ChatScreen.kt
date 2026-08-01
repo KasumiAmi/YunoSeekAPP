@@ -3,10 +3,6 @@ package asia.ownbangdream.yunoseek.ui.screens.chat
 import androidx.activity.compose.BackHandler
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -450,27 +446,6 @@ private fun EmptyState(
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Breathing ambient opacity (0.3 ↔ 0.6 over 6s, reversed)
-    val transition = rememberInfiniteTransition(label = "ambient")
-    val ambientOpacity by transition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.6f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(6000),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ambientOpacity"
-    )
-
-    // Brand color for alpha blending — built from RGB (no alpha) per spec
-    val ambientColor = profile?.themeColorRgb?.let { (r, g, b) ->
-        Color(r, g, b)
-    } ?: Color(
-        (brandColor.red * 255).toInt(),
-        (brandColor.green * 255).toInt(),
-        (brandColor.blue * 255).toInt()
-    )
-
     // 右下角立绘参数（对齐原版 RN EmptyState：width=min(screenW*0.82,370), height=width*1.55,
     // right:-34, bottom:navBar+142, opacity dark 0.22 / light 0.18）
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -479,15 +454,16 @@ private fun EmptyState(
     val portraitHeight = portraitWidth * 1.55f
     val portraitAlpha = if (isDark) 0.22f else 0.18f
 
+    val surfaceColor = MaterialTheme.colorScheme.surface
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        ambientColor.copy(alpha = 0.3f * ambientOpacity),
+                        surfaceColor.copy(alpha = 0.15f),
                         Color.Transparent,
-                        ambientColor.copy(alpha = 0.15f * ambientOpacity)
+                        surfaceColor.copy(alpha = 0.08f)
                     )
                 )
             ),
