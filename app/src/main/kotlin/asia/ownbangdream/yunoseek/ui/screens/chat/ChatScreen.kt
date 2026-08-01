@@ -1,13 +1,10 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,16 +57,21 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.components.AnnouncementBanner
 import asia.ownbangdream.yunoseek.ui.components.HamburgerIcon
+import asia.ownbangdream.yunoseek.ui.components.StreamBubble
 import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
 import asia.ownbangdream.yunoseek.ui.glass.blurGlass
 import asia.ownbangdream.yunoseek.ui.glass.isAgslEnabled
@@ -78,8 +81,15 @@ import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
 import asia.ownbangdream.yunoseek.ui.profile.profileDisplayName
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.transition.CrossfadeTransition
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.isActive
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,21 +98,120 @@ fun ChatScreen(
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val announcementViewModel: AnnouncementViewModel = hiltViewModel()
+    val announcementState by announcementViewModel.state.collectAsStateWithLifecycle()
     val backdrop = rememberLayerBackdrop()
-    val agslEnabled = isAgslEnabled(Build.VERSION.SDK_INT, uiState.liquidGlassEnabled)
+    val agslEnabledBase = isAgslEnabled(Build.VERSION.SDK_INT, uiState.liquidGlassEnabled)
     // TopBar 浮在 content 上方（overlay），content 延伸到 TopBar 下方，透明间隙能看到滚动内容
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp
     var drawerOpen by remember { mutableStateOf(false) }
     var profileModalVisible by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
+    var streamNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    // Announcement polling is tied to the visible ChatScreen lifecycle. This
+    // avoids keeping a timer alive after navigation while the ViewModel still
+    // owns the data, read state, and request mutex.
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            streamNowMs = System.currentTimeMillis()
+            delay(30_000L)
+            announcementViewModel.refresh()
+        }
+    }
+
+    // 主题切换防御：仅 themeMode 切换（light↔dark）会触发 HWUI SkiaOpenGLPipeline::setSurface
+    // surface=NULL → 整屏纯黑。根因是 surface/background 大幅变化导致 HWUI 渲染管线剧烈重组。
+    //
+    // 角色切换（profileKey 变化）只改 primary/secondary/tertiary（衍生自 brandColor HSL），
+    // surface/background 是固定常量（ThemeResolver 不随角色变），HWUI 重组程度轻，不触发纯黑 bug。
+    //
+    // 因此 themeBlocked 仅在 surface 变化时触发（themeMode 切换会改 surface，profileKey 不会），
+    // 避免角色切换误伤导致丢主题色/白色矩形/压暗闪烁。
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    var lastSurfaceColor by remember { mutableStateOf(surfaceColor) }
+    var themeBlocked by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(surfaceColor) {
+        if (surfaceColor != lastSurfaceColor) {
+            themeBlocked = true
+            kotlinx.coroutines.delay(800)
+            themeBlocked = false
+        }
+        lastSurfaceColor = surfaceColor
+    }
+    val agslEnabled = agslEnabledBase && !themeBlocked
+
+    // Push drawer 动画状态（需在 backdropEnabled 之前定义）
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+    val sidebarWidth = minOf(300.dp, screenWidthDp * 0.8f)
+    val sidebarWidthPx = with(LocalDensity.current) { sidebarWidth.toPx() }
+    val drawerSlideAnimatable = remember { Animatable(1f) }
+    var drawerBackGestureActive by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(drawerOpen, drawerBackGestureActive) {
+        if (!drawerBackGestureActive) {
+            drawerSlideAnimatable.animateTo(
+                targetValue = if (drawerOpen) 0f else 1f,
+                animationSpec = tween(if (drawerOpen) 300 else 240)
+            )
+        }
+    }
+    val drawerSlide = drawerSlideAnimatable.value
+    // 侧栏整个进出动画期间保持同一套 blurGlass 渲染路径。
+    // 之前在动画期间切换到半透明纯色，结束后再切回 blurGlass，会造成亮度跳变；
+    // 外层 graphicsLayer 还会缓存包含 backdrop 的内容。现在只改变布局 offset，
+    // 让侧栏从屏幕外完整滑入，避免 alpha/translationX 包裹 backdrop 消费者。
+    val drawerProgressValue = drawerProgress(drawerSlide)
+    val backdropEnabled = shouldUseSidebarBackdrop(themeBlocked)
 
     val profile = uiState.currentProfile
     val brandColor = profile?.themeColorCompose ?: MaterialTheme.colorScheme.primary
+    val announcementBannerHeight = if (
+        announcementState.announcement != null && !announcementState.bannerDismissed
+    ) {
+        48.dp
+    } else {
+        0.dp
+    }
 
-    // Back button closes the drawer first, otherwise falls through to system back
-    BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    // Predictive back closes the drawer in sync with the system gesture. On
+    // older Android versions this still behaves as a regular back handler.
+    PredictiveBackHandler(enabled = drawerOpen) { progress ->
+        drawerBackGestureActive = true
+        try {
+            progress.collect { event ->
+                drawerSlideAnimatable.snapTo(drawerSlideForBackProgress(event.progress))
+            }
+            drawerOpen = false
+            drawerSlideAnimatable.snapTo(1f)
+        } catch (_: CancellationException) {
+            drawerSlideAnimatable.animateTo(0f, animationSpec = tween(180))
+        } finally {
+            drawerBackGestureActive = false
+        }
+    }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Chat card：drawer 打开时整体右移 sidebarWidth，像多任务卡片一样滑至右侧。
+        // 用 Modifier.offset 而非 graphicsLayer.translationX：
+        // - offset 改变实际布局位置，layerBackdrop(backdrop) 的 layerCoordinates 同步更新，
+        //   TopBar/Composer（与渐变源同在 offset 包裹内，相对位置恒定）采样正确 ✓
+        // - graphicsLayer.translationX 只平移渲染输出，不触发 onGloballyPositioned，
+        //   layerCoordinates 停留在原始位置，采样到陈旧内容 → 尾影 ✗
+        // 侧栏同样使用 offset，避免对包含 backdrop 消费者的整棵子树创建动画 layer。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset {
+                    IntOffset(
+                        x = ((1f - drawerSlide) * sidebarWidthPx).toInt(),
+                        y = 0
+                    )
+                }
+        ) {
         Scaffold { padding ->
             // content 延伸到顶部（TopBar overlay 浮在上方），只用 bottom padding
             Box(
@@ -147,7 +256,7 @@ fun ChatScreen(
                                 isStreaming = uiState.isStreaming,
                                 profile = profile,
                                 modifier = Modifier.fillMaxSize(),
-                                topPadding = topBarHeight,
+                                topPadding = topBarHeight + announcementBannerHeight,
                                 bottomPadding = 120.dp
                             )
                         }
@@ -182,9 +291,22 @@ fun ChatScreen(
             profile = profile,
             brandColor = brandColor,
             drawerIsOpen = drawerOpen,
+            backdropEnabled = backdropEnabled,
             onMenuClick = { drawerOpen = true },
             onShuffle = viewModel::shuffleProfile,
-            onProfileClick = { profileModalVisible = true }
+            onProfileClick = { profileModalVisible = true },
+            streamNowMs = streamNowMs,
+            onStreamClick = { navController.navigate(Routes.SCHEDULE) }
+        )
+
+        AnnouncementBanner(
+            state = announcementState,
+            onOpenDetails = announcementViewModel::openDetails,
+            onCloseDetails = announcementViewModel::closeDetails,
+            onDismiss = announcementViewModel::dismissBanner,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topBarHeight)
         )
 
         // Composer 下方半透明渐变遮罩（与顶栏对称，防止底部系统区与内容打架）
@@ -225,73 +347,75 @@ fun ChatScreen(
             brandColor = brandColor,
             agslEnabled = agslEnabled,
             backdrop = backdrop,
+            backdropEnabled = backdropEnabled,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.ime)
+                .then(
+                    // drawer 打开时侧边栏搜索会唤起 IME，此时 Composer 不应跟随上抬
+                    if (drawerOpen) Modifier
+                    else Modifier.windowInsetsPadding(WindowInsets.ime)
+                )
         )
 
-        // Custom drawer overlay — renders in the SAME composable layer as the main content
-        // (ModalNavigationDrawer renders drawerContent in an isolated composition layer which
-        // prevents hazeEffect from sampling the hazeSource background). Here both share the
-        // Box, so the sidebar's liquidGlass can sample the main content behind it.
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = fadeIn(animationSpec = tween(220)) +
-                slideInHorizontally(animationSpec = tween(280)) { fullWidth -> -fullWidth / 3 },
-            exit = fadeOut(animationSpec = tween(180)) +
-                slideOutHorizontally(animationSpec = tween(220)) { fullWidth -> -fullWidth / 3 }
-        ) {
-            Row(
+        } // close chat card Box
+
+        // 半透明遮罩：盖住聊天窗口做区分，点击或左滑关闭 drawer
+        if (drawerOpen || drawerSlide < 0.999f) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.4f * drawerProgressValue))
+                    .clickable(enabled = drawerOpen) { drawerOpen = false }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
-                            // Swipe left (negative dragAmount) to close
                             if (dragAmount < -40f) {
                                 drawerOpen = false
                             }
                         }
                     }
-            ) {
-                ConversationSidebar(
-                    conversations = uiState.conversations,
-                    selectedConversationId = uiState.selectedConversationId,
-                    searchQuery = uiState.searchQuery,
-                    onSearch = viewModel::searchConversations,
-                    onSelect = { id ->
-                        viewModel.selectConversation(id)
-                        drawerOpen = false
-                    },
-                    onNewChat = {
-                        viewModel.newConversation()
-                        drawerOpen = false
-                    },
-                    onPin = viewModel::pinConversation,
-                    onArchive = viewModel::archiveConversation,
-                    onDelete = viewModel::deleteConversation,
-                    brandColor = brandColor,
-                    profileAvatar = profile?.avatar,
-                    profileName = profile?.let { profileDisplayName(it) },
-                    onSettings = {
-                        drawerOpen = false
-                        navController.navigate(Routes.SETTINGS)
-                    },
-                    onOpenArchive = {
-                        drawerOpen = false
-                        navController.navigate(Routes.ARCHIVE)
-                    },
-                    backdrop = backdrop,
-                    modifier = Modifier.fillMaxHeight()
-                )
-                // Tap-to-close scrim on the remaining width
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(1f)
-                        .background(Color.Black.copy(alpha = 0.4f))
-                        .clickable { drawerOpen = false }
-                )
-            }
+            )
+        }
+
+        // 侧边栏：左侧滑入。始终保留在 composition（size 稳定=full）保证 drawBackdrop layer 有效。
+        if (drawerOpen || drawerSlide < 0.999f) {
+            ConversationSidebar(
+                conversations = uiState.conversations,
+                selectedConversationId = uiState.selectedConversationId,
+                searchQuery = uiState.searchQuery,
+                onSearch = viewModel::searchConversations,
+                onSelect = { id ->
+                    viewModel.selectConversation(id)
+                    drawerOpen = false
+                },
+                onNewChat = {
+                    viewModel.newConversation()
+                    drawerOpen = false
+                },
+                onPin = viewModel::pinConversation,
+                onArchive = viewModel::archiveConversation,
+                onDelete = viewModel::deleteConversation,
+                brandColor = brandColor,
+                profileAvatar = profile?.avatar,
+                profileName = profile?.let { profileDisplayName(it) },
+                onSettings = {
+                    drawerOpen = false
+                    navController.navigate(Routes.SETTINGS)
+                },
+                onOpenArchive = {
+                    drawerOpen = false
+                    navController.navigate(Routes.ARCHIVE)
+                },
+                backdrop = backdrop,
+                backdropEnabled = backdropEnabled,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .offset {
+                        IntOffset(
+                            drawerOffsetPx(drawerSlide, sidebarWidthPx.roundToInt()),
+                            0
+                        )
+                    }
+            )
         }
     }
 
@@ -311,19 +435,25 @@ private fun ChatTopBar(
     modifier: Modifier = Modifier,
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
     agslEnabled: Boolean,
+    backdropEnabled: Boolean,
     hasConversation: Boolean,
     profile: Profile?,
     brandColor: Color,
     drawerIsOpen: Boolean,
     onMenuClick: () -> Unit,
     onShuffle: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    streamNowMs: Long,
+    onStreamClick: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val capsuleShape = RoundedCornerShape(23.dp)
     val capsuleBorder = if (isDark) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.6f)
     // 胶囊 modifier：agslEnabled 用 liquidGlass（折射+模糊），否则半透明背景色 fallback；厚边框+阴影做区分
-    val capsuleModifier = if (agslEnabled) {
+    //
+    // backdropEnabled=false（主题切换窗口期或 drawer 打开）时停用 liquidGlass/blurGlass，
+    // 改纯色半透明背景：避免 drawBackdrop 在 HWUI 重建期间遇 invalid layer → 全屏黑。
+    val capsuleModifier = if (agslEnabled && backdropEnabled) {
         Modifier
             .shadow(2.dp, capsuleShape)
             .liquidGlass(
@@ -339,7 +469,8 @@ private fun ChatTopBar(
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
             )
             .border(1.5.dp, capsuleBorder, capsuleShape)
-    } else {
+    } else if (backdropEnabled) {
+        // 液态玻璃开关关闭但 backdrop 可用：blurGlass 降级
         Modifier
             .shadow(2.dp, capsuleShape)
             .blurGlass(
@@ -348,6 +479,13 @@ private fun ChatTopBar(
                 blurRadius = 8.dp,
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
             )
+            .border(1.5.dp, capsuleBorder, capsuleShape)
+    } else {
+        // 主题切换窗口期或 drawer 打开：纯色背景，停用所有 backdrop 消费
+        Modifier
+            .shadow(2.dp, capsuleShape)
+            .clip(capsuleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.75f else 0.85f))
             .border(1.5.dp, capsuleBorder, capsuleShape)
     }
 
@@ -370,6 +508,15 @@ private fun ChatTopBar(
                 HamburgerIcon(
                     open = drawerIsOpen,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (!drawerIsOpen) {
+                StreamBubble(
+                    nowMs = streamNowMs,
+                    onClick = onStreamClick,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset(y = 42.dp)
                 )
             }
         }
@@ -459,17 +606,35 @@ private fun EmptyState(
     val portraitWidth = minOf(screenWidthDp * 0.82f, 370.dp)
     val portraitHeight = portraitWidth * 1.55f
     val portraitAlpha = if (isDark) 0.22f else 0.18f
+    val context = LocalContext.current
+    // 角色切换时立绘/头像 crossfade，避免旧图消失→新图加载之间的空白导致视觉压暗
+    val portraitRequest = remember(profile?.backgroundImage) {
+        ImageRequest.Builder(context)
+            .data(profile?.backgroundImage)
+            .crossfade(300)
+            .build()
+    }
+    val avatarRequest = remember(profile?.avatar) {
+        ImageRequest.Builder(context)
+            .data(profile?.avatar)
+            .crossfade(300)
+            .build()
+    }
 
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    // 主题色背景渐变：对角线（左上 → 右下），用 brandColor 营造与角色立绘呼应的氛围。
+    // 之前用 surfaceColor alpha 0.08~0.15 视觉上几乎不可见，改为 brandColor + 更高 alpha 让渐变可感知。
+    // 深色模式 alpha 略低（避免压暗立绘），浅色模式略高（避免与背景打架）。
+    val gradientAlphaTop = if (isDark) 0.10f else 0.14f
+    val gradientAlphaBottom = if (isDark) 0.22f else 0.30f
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        surfaceColor.copy(alpha = 0.15f),
+                        brandColor.copy(alpha = gradientAlphaTop),
                         Color.Transparent,
-                        surfaceColor.copy(alpha = 0.08f)
+                        brandColor.copy(alpha = gradientAlphaBottom)
                     )
                 )
             ),
@@ -478,7 +643,7 @@ private fun EmptyState(
         // 右下角角色立绘（装饰性，bottom-end 对齐后向右/向上偏移，部分溢出屏幕外）
         if (profile != null) {
             AsyncImage(
-                model = profile.backgroundImage,
+                model = portraitRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -495,7 +660,7 @@ private fun EmptyState(
             if (profile != null) {
                 // 154dp circular avatar with brand-color border + colored shadow
                 AsyncImage(
-                    model = profile.avatar,
+                    model = avatarRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
