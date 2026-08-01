@@ -45,6 +45,15 @@ class I18nTest {
     }
 
     @Test
+    fun `translation can resolve explicit locale without changing global locale`() {
+        val chinese = I18n.t("selfTalkWelcome", locale = Locale.ZH_CN)
+        val japanese = I18n.t("selfTalkWelcome", locale = Locale.JA_JP)
+
+        assertThat(japanese).isNotEqualTo(chinese)
+        assertThat(I18n.getLocale()).isEqualTo(Locale.ZH_CN)
+    }
+
+    @Test
     fun `interpolates params`() {
         // 使用带参数的 key（如 chatTokenCount: "Token: {count}"）
         val result = I18n.t("chatTokenCount", mapOf("count" to "1234"))

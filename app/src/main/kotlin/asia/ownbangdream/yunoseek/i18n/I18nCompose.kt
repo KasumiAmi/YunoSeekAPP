@@ -28,5 +28,5 @@ fun rememberLocale(): Locale {
 @Composable
 fun t(key: String, params: Map<String, String> = emptyMap()): String {
     rememberLocale() // 观察 locale 变化触发 recompose
-    return I18n.t(key, params)
+    return I18n.t(key, params, I18n.getLocale())
 }

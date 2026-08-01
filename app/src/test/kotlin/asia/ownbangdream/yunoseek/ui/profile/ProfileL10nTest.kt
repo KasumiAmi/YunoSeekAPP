@@ -57,6 +57,16 @@ class ProfileL10nTest {
     }
 
     @Test
+    fun `profile localization can resolve explicit locale without changing global locale`() {
+        val yuno = Profiles.getByKey("yuno")!!
+        val chinese = welcomeTitleForProfile(yuno, Locale.ZH_CN)
+        val japanese = welcomeTitleForProfile(yuno, Locale.JA_JP)
+
+        assertThat(japanese).isNotEqualTo(chinese)
+        assertThat(I18n.getLocale()).isEqualTo(Locale.ZH_CN)
+    }
+
+    @Test
     fun `welcomeTitleForProfile miyako returns profile-specific line`() {
         val miyako = Profiles.getByKey("miyako")!!
         val title = welcomeTitleForProfile(miyako)

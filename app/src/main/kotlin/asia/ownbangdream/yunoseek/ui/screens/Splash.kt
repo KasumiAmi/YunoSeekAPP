@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.BuildConfig
 import asia.ownbangdream.yunoseek.R
+import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
 import asia.ownbangdream.yunoseek.ui.profile.profileDisplayName
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 fun Splash(
     profile: Profile,
     isDark: Boolean,
+    locale: Locale,
     onDone: () -> Unit
 ) {
     val logoAlpha = remember { Animatable(0f) }
@@ -74,8 +76,8 @@ fun Splash(
 
     val density = LocalDensity.current.density
     val brand = profile.themeColorCompose
-    val bio = profileBio(profile)
-    val displayName = profileDisplayName(profile)
+    val bio = profileBio(profile, locale)
+    val displayName = profileDisplayName(profile, locale)
 
     // 背景渐变：light [page, #dde0e5, page] / dark [#1d1f24, #2a2d35, #1d1f24]
     val backgroundBrush = remember(isDark) {

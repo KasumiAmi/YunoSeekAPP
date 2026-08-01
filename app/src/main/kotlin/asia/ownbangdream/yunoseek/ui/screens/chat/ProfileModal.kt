@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
@@ -51,13 +52,14 @@ import coil.compose.AsyncImage
 fun ProfileModal(
     profile: Profile,
     visible: Boolean,
+    locale: Locale,
     onClose: () -> Unit
 ) {
     if (!visible) return
 
     val brandColor = profile.themeColorCompose
-    val bio = profileBio(profile)
-    val displayName = profileDisplayName(profile)
+    val bio = profileBio(profile, locale)
+    val displayName = profileDisplayName(profile, locale)
 
     var showingSyu by remember { mutableStateOf(false) }
     val photoUrl = if (showingSyu) profile.syu else profile.avatar

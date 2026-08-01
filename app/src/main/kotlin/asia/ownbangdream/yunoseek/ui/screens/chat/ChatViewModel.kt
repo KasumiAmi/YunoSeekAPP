@@ -11,6 +11,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.profile.Profile
 import asia.ownbangdream.yunoseek.ui.profile.Profiles
 import asia.ownbangdream.yunoseek.ui.profile.welcomeTitleForProfile
@@ -37,8 +38,9 @@ data class ChatUiState(
     val isStreaming: Boolean = false,
     val error: String? = null,
     val currentProfile: Profile? = null,
+    val locale: Locale = Locale.ZH_CN,
     val welcomeTitle: String = "",
-    val liquidGlassEnabled: Boolean = true,
+    val liquidGlassEnabled: Boolean = false,
     val reasoningEnabled: Boolean = false,
     val webSearchEnabled: Boolean = false
 )
@@ -91,7 +93,8 @@ class ChatViewModel @Inject constructor(
         val profile = Profiles.getByKey(s.currentProfileKey)
         state.copy(
             currentProfile = profile,
-            welcomeTitle = profile?.let { welcomeTitleForProfile(it) } ?: "",
+            locale = s.locale,
+            welcomeTitle = profile?.let { welcomeTitleForProfile(it, s.locale) } ?: "",
             liquidGlassEnabled = s.liquidGlassEnabled,
             reasoningEnabled = s.reasoningEnabled,
             webSearchEnabled = s.webSearchEnabled

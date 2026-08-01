@@ -2,6 +2,7 @@
 package asia.ownbangdream.yunoseek
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -65,10 +66,34 @@ class MainActivity : ComponentActivity() {
                 I18n.setLocale(settings.locale)
             }
 
+            // 主题切换提示：themeMode 变化时 Toast 提示用户 UI 正在重启
+            // （key(themeMode) 会丢弃整个 Compose subtree 重建，视觉上有闪烁，提示用户属于预期）
+            // 注意：collectAsStateWithLifecycle 的 initialValue=Settings() 会在首次组合后
+            // 被真实 flow 值替换，因此首次发射必须跳过，否则用户每次冷启动都会看到提示。
+            var prevThemeMode by remember { mutableStateOf<ThemeMode?>(null) }
+            LaunchedEffect(settings.themeMode) {
+                val prev = prevThemeMode
+                prevThemeMode = settings.themeMode
+                if (prev != null && prev != settings.themeMode) {
+                    // 此处处于 LaunchedEffect 协程，不可调用 @Composable 的 t()，
+                    // 直接用非 Composable 的 I18n.t()（locale 已由上面的 LaunchedEffect(settings.locale) 同步）
+                    Toast.makeText(
+                        this@MainActivity,
+                        I18n.t("themeApplying"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+
             YunoSeekTheme(
                 themeMode = settings.themeMode,
                 profileKey = settings.currentProfileKey
             ) {
+                // 主题切换防御：HWUI 在 RenderEffect 活跃时重建渲染管线会导致
+                // SkiaOpenGLPipeline::setSurface: surface=NULL → 永久黑屏（OPPO ColorOS HWUI bug）。
+                // 用 key(themeMode) 强制主题切换时丢弃整个 Compose subtree（含所有 RenderNode/RenderEffect），
+                // 让 HWUI 干净重建，避免旧 RenderEffect 残留导致新 pipeline 无法 attach surface。
+                androidx.compose.runtime.key(settings.themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -92,6 +117,7 @@ class MainActivity : ComponentActivity() {
                             Splash(
                                 profile = profile,
                                 isDark = isDark,
+                                locale = settings.locale,
                                 onDone = { showSplash = false }
                             )
                         }
@@ -152,6 +178,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                } // key(themeMode)
             }
         }
     }

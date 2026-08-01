@@ -40,10 +40,14 @@ object I18n {
 
     fun getLocale(): Locale = currentLocale
 
-    fun t(key: String, params: Map<String, String> = emptyMap()): String {
+    fun t(
+        key: String,
+        params: Map<String, String> = emptyMap(),
+        locale: Locale = currentLocale
+    ): String {
         val translations = Translations.dict[key] ?: return key
 
-        val template = translations[currentLocale] ?: translations[Locale.ZH_CN] ?: return key
+        val template = translations[locale] ?: translations[Locale.ZH_CN] ?: return key
         return if (params.isEmpty()) template else interpolate(template, params)
     }
 

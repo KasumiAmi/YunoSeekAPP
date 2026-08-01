@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -84,6 +84,7 @@ fun ConversationSidebar(
     onOpenArchive: () -> Unit = {},
     onOpenWebVersion: () -> Unit = {},
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
+    backdropEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -92,19 +93,29 @@ fun ConversationSidebar(
 
     val isDark = isSystemInDarkTheme()
     val sidebarShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
-    val sidebarBorder = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
+    // 边框：深色用白色微透明，浅色用黑色微透明（不用阴影，靠边框 + scrim 做视觉区分）。
+    val sidebarBorder = if (isDark) Color(0x1FFFFFFF) else Color(0x1F000000)
+    // 透明度：拉高避免与背景打架（dark 0.92 接近不透明，light 0.55 通透但清晰）
+    val containerAlpha = if (isDark) 0.92f else 0.55f
 
-    // Sidebar 永远 blur-only（液态玻璃折射在抽屉全高面板不美观）
-    val glassModifier = Modifier
-        .shadow(2.dp, sidebarShape)
-        .blurGlass(
-            backdrop = backdrop,
-            shape = sidebarShape,
-            blurRadius = 8.dp,
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-        )
-        .clip(sidebarShape)
-        .border(1.5.dp, sidebarBorder, sidebarShape)
+    // 不使用阴影（Modifier.shadow 对非对称 RoundedCornerShape 不工作，自定义阴影也不够贴合）。
+    // 改用边框 + push drawer 的 scrim 做视觉区分。
+    val glassModifier = if (backdropEnabled) {
+        Modifier
+            .clip(sidebarShape)
+            .blurGlass(
+                backdrop = backdrop,
+                shape = sidebarShape,
+                blurRadius = 8.dp,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = containerAlpha)
+            )
+            .border(1.5.dp, sidebarBorder, sidebarShape)
+    } else {
+        Modifier
+            .clip(sidebarShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = containerAlpha))
+            .border(1.5.dp, sidebarBorder, sidebarShape)
+    }
 
     Column(
         modifier = modifier
@@ -490,14 +501,24 @@ private fun BottomNav(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Icon(
-            imageVector = Icons.Outlined.Settings,
-            contentDescription = t("settings"),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Box(
             modifier = Modifier
-                .size(20.dp)
-                .clickable(onClick = onSettings)
-        )
+                .padding(end = sidebarSettingsEndInsetDp.dp)
+                .size(sidebarSettingsTouchTargetDp.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            IconButton(
+                onClick = onSettings,
+                modifier = Modifier.size(sidebarSettingsTouchTargetDp.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = t("settings"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 }
 

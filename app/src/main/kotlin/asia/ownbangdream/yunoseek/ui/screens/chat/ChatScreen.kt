@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.components.AnnouncementBanner
 import asia.ownbangdream.yunoseek.ui.components.HamburgerIcon
 import asia.ownbangdream.yunoseek.ui.components.StreamBubble
@@ -108,6 +110,7 @@ fun ChatScreen(
     // TopBar 浮在 content 上方（overlay），content 延伸到 TopBar 下方，透明间隙能看到滚动内容
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp
     var drawerOpen by remember { mutableStateOf(false) }
+    val scrimInteractionSource = remember { MutableInteractionSource() }
     var profileModalVisible by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
     var streamNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -251,6 +254,7 @@ fun ChatScreen(
                             // 不加 padding(top)：背景渐变需覆盖全屏（TopBar 间隙能看到渐变而非黑底）
                             EmptyState(
                                 profile = profile,
+                                locale = uiState.locale,
                                 welcomeTitle = uiState.welcomeTitle,
                                 brandColor = brandColor,
                                 onAvatarClick = { profileModalVisible = true },
@@ -295,6 +299,7 @@ fun ChatScreen(
             agslEnabled = agslEnabled,
             hasConversation = uiState.selectedConversationId != null,
             profile = profile,
+            locale = uiState.locale,
             brandColor = brandColor,
             drawerIsOpen = drawerOpen,
             backdropEnabled = backdropEnabled,
@@ -371,7 +376,11 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.4f * drawerProgressValue))
-                    .clickable(enabled = drawerOpen) { drawerOpen = false }
+                    .clickable(
+                        enabled = drawerOpen,
+                        interactionSource = scrimInteractionSource,
+                        indication = null
+                    ) { drawerOpen = false }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
                             if (dragAmount < -40f) {
@@ -402,7 +411,7 @@ fun ChatScreen(
                 onDelete = viewModel::deleteConversation,
                 brandColor = brandColor,
                 profileAvatar = profile?.avatar,
-                profileName = profile?.let { profileDisplayName(it) },
+                profileName = profile?.let { profileDisplayName(it, uiState.locale) },
                 onSettings = {
                     drawerOpen = false
                     navController.navigate(Routes.SETTINGS)
@@ -430,6 +439,7 @@ fun ChatScreen(
         ProfileModal(
             profile = p,
             visible = profileModalVisible,
+            locale = uiState.locale,
             onClose = { profileModalVisible = false }
         )
     }
@@ -444,6 +454,7 @@ private fun ChatTopBar(
     backdropEnabled: Boolean,
     hasConversation: Boolean,
     profile: Profile?,
+    locale: Locale,
     brandColor: Color,
     drawerIsOpen: Boolean,
     onMenuClick: () -> Unit,
@@ -550,7 +561,7 @@ private fun ChatTopBar(
                     )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
-                        text = profileDisplayName(profile),
+                        text = profileDisplayName(profile, locale),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -600,6 +611,7 @@ private fun ChatTopBar(
 @Composable
 private fun EmptyState(
     profile: Profile?,
+    locale: Locale,
     welcomeTitle: String,
     brandColor: Color,
     onAvatarClick: () -> Unit,
@@ -694,7 +706,7 @@ private fun EmptyState(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
-                val tagline = profileBio(profile).tagline
+                val tagline = profileBio(profile, locale).tagline
                 if (tagline.isNotBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(

@@ -4,6 +4,10 @@ import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.i18n.I18n
+import asia.ownbangdream.yunoseek.i18n.Locale
+import asia.ownbangdream.yunoseek.ui.profile.Profiles
+import asia.ownbangdream.yunoseek.ui.profile.welcomeTitleForProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +43,28 @@ class ChatViewModelConversationTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+        I18n.setLocale(Locale.ZH_CN)
+    }
+
+    @Test
+    fun `locale change recomputes localized welcome title`() = runTest(dispatcher) {
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        val settingsFlow = MutableStateFlow(Settings(locale = Locale.ZH_CN))
+        whenever(settings.settingsFlow).thenReturn(settingsFlow)
+
+        I18n.setLocale(Locale.ZH_CN)
+        val vm = ChatViewModel(repo, settings)
+        advanceUntilIdle()
+        val zhTitle = vm.uiState.value.welcomeTitle
+
+        settingsFlow.value = settingsFlow.value.copy(locale = Locale.JA_JP)
+        advanceUntilIdle()
+
+        val yuno = Profiles.getByKey("yuno")!!
+        assertThat(vm.uiState.value.locale).isEqualTo(Locale.JA_JP)
+        assertThat(vm.uiState.value.welcomeTitle)
+            .isEqualTo(welcomeTitleForProfile(yuno, Locale.JA_JP))
+        assertThat(vm.uiState.value.welcomeTitle).isNotEqualTo(zhTitle)
     }
 
     @Test

@@ -234,8 +234,8 @@ private object ProfileL10nData {
  * JA_JP 使用 [ProfileL10nData.displayName] 表中的片假名/汉字空格分词形式；
  * 其他语言回退到规范 [Profile.name]（zh-CN 源，不随语言变化）。
  */
-fun profileDisplayName(profile: Profile): String {
-    if (I18n.getLocale() == Locale.JA_JP) {
+fun profileDisplayName(profile: Profile, locale: Locale = I18n.getLocale()): String {
+    if (locale == Locale.JA_JP) {
         return ProfileL10nData.displayName[profile.key] ?: profile.name
     }
     return profile.name
@@ -247,8 +247,8 @@ fun profileDisplayName(profile: Profile): String {
  * ZH_TW / ZH_HK / JA_JP 走 [ProfileL10nData.bio] 覆盖表；
  * ZH_CN（或其他未覆盖语言）回退到规范 [Profile.bioZhCn]。
  */
-fun profileBio(profile: Profile): ProfileBio {
-    val localized = ProfileL10nData.bio[I18n.getLocale()]?.get(profile.key)
+fun profileBio(profile: Profile, locale: Locale = I18n.getLocale()): ProfileBio {
+    val localized = ProfileL10nData.bio[locale]?.get(profile.key)
     return localized ?: profile.bioZhCn
 }
 
@@ -258,11 +258,11 @@ fun profileBio(profile: Profile): ProfileBio {
  * yuno 统一走 i18n `selfTalkWelcome`（随语言切换）；
  * 其他角色使用 [ProfileL10nData.welcomeLines] 表，按当前语言取值，缺失时回退到 ZH_CN。
  */
-fun welcomeTitleForProfile(profile: Profile): String {
+fun welcomeTitleForProfile(profile: Profile, locale: Locale = I18n.getLocale()): String {
     if (profile.key == "yuno") {
-        return I18n.t("selfTalkWelcome")
+        return I18n.t("selfTalkWelcome", locale = locale)
     }
-    val lines = ProfileL10nData.welcomeLines[I18n.getLocale()]
+    val lines = ProfileL10nData.welcomeLines[locale]
         ?: ProfileL10nData.welcomeLines.getValue(Locale.ZH_CN)
     return lines[profile.key] ?: ""
 }
@@ -270,8 +270,11 @@ fun welcomeTitleForProfile(profile: Profile): String {
 /**
  * 返回角色备份码 / 跨设备交接说明，按当前语言取值，缺失时回退到 ZH_CN。
  */
-fun handoffDescriptionForProfile(profileKey: String): String {
-    val lines = ProfileL10nData.handoffDescription[I18n.getLocale()]
+fun handoffDescriptionForProfile(
+    profileKey: String,
+    locale: Locale = I18n.getLocale()
+): String {
+    val lines = ProfileL10nData.handoffDescription[locale]
         ?: ProfileL10nData.handoffDescription.getValue(Locale.ZH_CN)
     return lines[profileKey] ?: ""
 }
