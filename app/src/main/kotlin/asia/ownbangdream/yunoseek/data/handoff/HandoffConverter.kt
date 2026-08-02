@@ -6,6 +6,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 import java.time.Instant
 
 /**
@@ -26,7 +27,8 @@ object HandoffConverter {
     fun toPayload(
         conversations: List<ConversationEntity>,
         messages: Map<String, List<MessageEntity>>,
-        attachments: Map<String, List<AttachmentEntity>>
+        attachments: Map<String, List<AttachmentEntity>>,
+        versions: Map<String, List<MessageVersionEntity>> = emptyMap()
     ): HandoffPayload {
         val handoffConvs = conversations.map { conv ->
             val convMessages = (messages[conv.id] ?: emptyList()).map { msg ->
@@ -38,6 +40,16 @@ object HandoffConverter {
                     createdAt = msg.createdAt.toEpochMilli(),
                     isStreaming = msg.isStreaming,
                     searchResults = msg.searchResults,
+                    currentVersion = msg.currentVersion,
+                    versionCount = msg.versionCount,
+                    versions = (versions[msg.id] ?: emptyList()).map { version ->
+                        HandoffMessageVersion(
+                            versionIndex = version.versionIndex,
+                            content = version.content,
+                            reasoning = version.reasoning,
+                            searchResults = version.searchResults
+                        )
+                    },
                     attachments = (attachments[msg.id] ?: emptyList()).map { att ->
                         HandoffAttachment(
                             id = att.id,
@@ -71,12 +83,20 @@ object HandoffConverter {
      *
      * @return Triple<conversations, messages, attachments>
      */
+    data class HandoffEntities(
+        val conversations: List<ConversationEntity>,
+        val messages: List<MessageEntity>,
+        val attachments: List<AttachmentEntity>,
+        val versions: List<MessageVersionEntity>
+    )
+
     fun toEntities(
         payload: HandoffPayload
-    ): Triple<List<ConversationEntity>, List<MessageEntity>, List<AttachmentEntity>> {
+    ): HandoffEntities {
         val conversations = mutableListOf<ConversationEntity>()
         val messages = mutableListOf<MessageEntity>()
         val attachments = mutableListOf<AttachmentEntity>()
+        val versions = mutableListOf<MessageVersionEntity>()
 
         for (hc in payload.conversations) {
             conversations.add(
@@ -103,9 +123,24 @@ object HandoffConverter {
                         reasoning = hm.reasoning,
                         createdAt = Instant.ofEpochMilli(hm.createdAt),
                         isStreaming = hm.isStreaming,
-                        searchResults = hm.searchResults
+                        searchResults = hm.searchResults,
+                        currentVersion = hm.currentVersion,
+                        versionCount = normalizedVersionCount(hm)
                     )
                 )
+
+                for (hv in hm.versions) {
+                    versions.add(
+                        MessageVersionEntity(
+                            id = versionId(hm.id, hv.versionIndex),
+                            messageId = hm.id,
+                            versionIndex = hv.versionIndex,
+                            content = hv.content,
+                            reasoning = hv.reasoning,
+                            searchResults = hv.searchResults
+                        )
+                    )
+                }
 
                 for (ha in hm.attachments) {
                     attachments.add(
@@ -123,6 +158,14 @@ object HandoffConverter {
             }
         }
 
-        return Triple(conversations, messages, attachments)
+        return HandoffEntities(conversations, messages, attachments, versions)
     }
+
+    private fun normalizedVersionCount(message: HandoffMessage): Int {
+        val highestPersistedVersion = message.versions.maxOfOrNull { it.versionIndex + 1 } ?: 1
+        return maxOf(1, message.versionCount, message.currentVersion + 1, highestPersistedVersion)
+    }
+
+    private fun versionId(messageId: String, versionIndex: Int): String =
+        "$messageId-v$versionIndex"
 }

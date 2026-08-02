@@ -48,7 +48,18 @@ data class HandoffMessage(
     @SerialName("createdAt") val createdAt: Long,
     @SerialName("isStreaming") val isStreaming: Boolean,
     @SerialName("searchResults") val searchResults: String?,
+    @SerialName("currentVersion") val currentVersion: Int = 0,
+    @SerialName("versionCount") val versionCount: Int = 1,
+    @SerialName("versions") val versions: List<HandoffMessageVersion> = emptyList(),
     @SerialName("attachments") val attachments: List<HandoffAttachment> = emptyList()
+)
+
+@Serializable
+data class HandoffMessageVersion(
+    @SerialName("versionIndex") val versionIndex: Int,
+    @SerialName("content") val content: String,
+    @SerialName("reasoning") val reasoning: String?,
+    @SerialName("searchResults") val searchResults: String?
 )
 
 @Serializable

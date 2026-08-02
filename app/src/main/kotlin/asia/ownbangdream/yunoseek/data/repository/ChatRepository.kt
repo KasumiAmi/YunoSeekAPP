@@ -18,6 +18,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageVersionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
@@ -335,15 +336,22 @@ class ChatRepository(
 
         val messagesMap = mutableMapOf<String, List<MessageEntity>>()
         val attachmentsMap = mutableMapOf<String, List<AttachmentEntity>>()
+        val versionsMap = mutableMapOf<String, List<MessageVersionEntity>>()
         for (conv in convList) {
             val msgs = messageDao.getByConversation(conv.id)
             messagesMap[conv.id] = msgs
             for (msg in msgs) {
                 attachmentsMap[msg.id] = attachmentDao.getByMessage(msg.id)
+                versionsMap[msg.id] = messageDao.observeVersions(msg.id).first()
             }
         }
 
-        val payload = HandoffConverter.toPayload(convList, messagesMap, attachmentsMap)
+        val payload = HandoffConverter.toPayload(
+            conversations = convList,
+            messages = messagesMap,
+            attachments = attachmentsMap,
+            versions = versionsMap
+        )
         val dto = payloadToDto(payload)
         api.pushHandoff(HandoffPushRequestDto(token = token, snapshot = dto))
     }
@@ -354,13 +362,16 @@ class ChatRepository(
     suspend fun pullHandoff(token: String) {
         val dto = api.pullHandoff(HandoffPullRequestDto(token = token))
         val payload = dtoToPayload(dto)
-        val (conversations, messages, attachments) = HandoffConverter.toEntities(payload)
+        val (conversations, messages, attachments, versions) = HandoffConverter.toEntities(payload)
 
         for (conv in conversations) {
             conversationDao.upsert(conv)
         }
         for (msg in messages) {
             messageDao.upsert(msg)
+        }
+        for (version in versions) {
+            messageDao.upsertVersion(version)
         }
         for (att in attachments) {
             attachmentDao.insert(att)
@@ -391,6 +402,16 @@ class ChatRepository(
                             createdAt = m.createdAt,
                             isStreaming = m.isStreaming,
                             searchResults = m.searchResults,
+                            currentVersion = m.currentVersion,
+                            versionCount = m.versionCount,
+                            versions = m.versions.map { version ->
+                                HandoffMessageVersionDto(
+                                    versionIndex = version.versionIndex,
+                                    content = version.content,
+                                    reasoning = version.reasoning,
+                                    searchResults = version.searchResults
+                                )
+                            },
                             attachments = m.attachments.map { a ->
                                 HandoffAttachmentDto(
                                     id = a.id,
@@ -430,6 +451,16 @@ class ChatRepository(
                             createdAt = m.createdAt,
                             isStreaming = m.isStreaming,
                             searchResults = m.searchResults,
+                            currentVersion = m.currentVersion,
+                            versionCount = m.versionCount,
+                            versions = m.versions.map { version ->
+                                asia.ownbangdream.yunoseek.data.handoff.HandoffMessageVersion(
+                                    versionIndex = version.versionIndex,
+                                    content = version.content,
+                                    reasoning = version.reasoning,
+                                    searchResults = version.searchResults
+                                )
+                            },
                             attachments = m.attachments.map { a ->
                                 asia.ownbangdream.yunoseek.data.handoff.HandoffAttachment(
                                     id = a.id,
