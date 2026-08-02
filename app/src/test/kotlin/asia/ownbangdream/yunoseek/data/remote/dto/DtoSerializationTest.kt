@@ -52,6 +52,28 @@ class DtoSerializationTest {
     }
 
     @Test
+    fun `ModelHealthDto deserializes server chat quota`() {
+        val source = """
+        {
+            "chatQuota": {"totalTokens": 1234567, "updatedAt": 1700000000000},
+            "chatRoute": {"ok": true}
+        }
+        """.trimIndent()
+
+        val dto = json.decodeFromString<ModelHealthDto>(source)
+
+        assertThat(dto.chatQuota?.totalTokens).isEqualTo(1_234_567L)
+        assertThat(dto.chatQuota?.updatedAt).isEqualTo(1_700_000_000_000L)
+    }
+
+    @Test
+    fun `ModelHealthDto keeps quota nullable for old server response`() {
+        val dto = json.decodeFromString<ModelHealthDto>("""{"models": []}""")
+
+        assertThat(dto.chatQuota).isNull()
+    }
+
+    @Test
     fun `ChatRequestDto serializes with snake_case fields`() {
         val request = ChatRequestDto(
             model = "gpt-4",

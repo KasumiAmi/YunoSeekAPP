@@ -29,7 +29,15 @@ data class ModelInfo(
  */
 @Serializable
 data class ModelHealthDto(
+    @SerialName("chatQuota") val chatQuota: ChatQuotaDto? = null,
+    @SerialName("chatRoute") val chatRoute: JsonElement? = null,
     @SerialName("models") val models: List<ModelHealthItem> = emptyList()
+)
+
+@Serializable
+data class ChatQuotaDto(
+    @SerialName("totalTokens") val totalTokens: Long? = null,
+    @SerialName("updatedAt") val updatedAt: Long? = null
 )
 
 @Serializable
