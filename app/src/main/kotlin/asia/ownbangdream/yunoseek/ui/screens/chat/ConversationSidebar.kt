@@ -83,6 +83,8 @@ fun ConversationSidebar(
     onSettings: () -> Unit,
     onOpenArchive: () -> Unit = {},
     onOpenWebVersion: () -> Unit = {},
+    tokenUsage: Long? = null,
+    tokenUsageError: Boolean = false,
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
     backdropEnabled: Boolean = true,
     modifier: Modifier = Modifier
@@ -172,9 +174,8 @@ fun ConversationSidebar(
         // ── Function bar ─────────────────────────────────────
         FunctionBar(
             brandColor = brandColor,
-            tokenCount = conversations
-                .firstOrNull { it.id == selectedConversationId }
-                ?.tokenCount ?: 0L,
+            tokenUsage = tokenUsage,
+            tokenUsageError = tokenUsageError,
             onOpenArchive = onOpenArchive,
             onOpenWebVersion = onOpenWebVersion,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -305,7 +306,8 @@ private fun SearchBar(
 @Composable
 private fun FunctionBar(
     brandColor: Color,
-    tokenCount: Long,
+    tokenUsage: Long?,
+    tokenUsageError: Boolean,
     onOpenArchive: () -> Unit,
     onOpenWebVersion: () -> Unit,
     modifier: Modifier = Modifier
@@ -372,7 +374,10 @@ private fun FunctionBar(
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = t("chatTokenCount", mapOf("count" to tokenCount.toString())),
+                text = t(
+                    "chatTokenCount",
+                    mapOf("count" to tokenUsageDisplayText(tokenUsage, tokenUsageError))
+                ),
                 fontSize = 12.sp,
                 color = brandColor
             )

@@ -224,6 +224,7 @@ fun ChatScreen(
             while (isActive) {
                 streamNowMs = System.currentTimeMillis()
                 announcementViewModel.refresh()
+                viewModel.refreshTokenUsage()
                 delay(30_000L)
             }
         }
@@ -531,6 +532,8 @@ fun ChatScreen(
                     drawerOpen = false
                     navController.navigate(Routes.ARCHIVE)
                 },
+                tokenUsage = uiState.tokenUsage,
+                tokenUsageError = uiState.tokenUsageError,
                 backdrop = backdrop,
                 backdropEnabled = backdropEnabled,
                 modifier = Modifier

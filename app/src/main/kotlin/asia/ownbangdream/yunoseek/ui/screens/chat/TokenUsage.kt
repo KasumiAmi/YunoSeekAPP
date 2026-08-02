@@ -12,3 +12,6 @@ internal fun formatTokenUsage(totalTokens: Long?): String {
         else -> tokens.toString()
     }
 }
+
+internal fun tokenUsageDisplayText(totalTokens: Long?, hasError: Boolean): String =
+    if (hasError) formatTokenUsage(null) else formatTokenUsage(totalTokens)
