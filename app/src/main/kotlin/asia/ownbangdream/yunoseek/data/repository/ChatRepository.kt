@@ -22,6 +22,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageVersionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.ModelHealthDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.remote.sse.SseParser
 import java.time.Instant
@@ -317,6 +318,8 @@ class ChatRepository(
      * message state.
      */
     suspend fun getAnnouncement() = api.getAnnouncement()
+
+    suspend fun getModelHealth(): ModelHealthDto = api.getModelHealth()
 
     // ===== Handoff =====
 

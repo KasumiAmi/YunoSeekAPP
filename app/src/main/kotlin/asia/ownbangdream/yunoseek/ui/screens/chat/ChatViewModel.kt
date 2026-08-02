@@ -45,7 +45,15 @@ data class ChatUiState(
     val welcomeTitle: String = "",
     val liquidGlassEnabled: Boolean = false,
     val reasoningEnabled: Boolean = false,
-    val webSearchEnabled: Boolean = false
+    val webSearchEnabled: Boolean = false,
+    val tokenUsage: Long? = null,
+    val tokenUsageError: Boolean = false
+)
+
+private data class TokenUsageState(
+    val totalTokens: Long? = null,
+    val updatedAt: Long? = null,
+    val error: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +67,7 @@ class ChatViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     private val _isStreaming = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
+    private val _tokenUsage = MutableStateFlow(TokenUsageState())
 
     private val conversations: StateFlow<List<ConversationEntity>> = _searchQuery
         .flatMapLatest { query ->
@@ -102,9 +111,15 @@ class ChatViewModel @Inject constructor(
             reasoningEnabled = s.reasoningEnabled,
             webSearchEnabled = s.webSearchEnabled
         )
+    }.combine(_tokenUsage) { state, usage ->
+        state.copy(
+            tokenUsage = usage.totalTokens,
+            tokenUsageError = usage.error
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatUiState())
 
     private var streamJob: Job? = null
+    private var tokenUsageJob: Job? = null
 
     fun selectConversation(id: String) {
         // 立即切换选中态以保证 UI 响应；角色同步在协程中完成
@@ -161,6 +176,24 @@ class ChatViewModel @Inject constructor(
 
     fun clearError() {
         _error.value = null
+    }
+
+    fun refreshTokenUsage() {
+        if (tokenUsageJob?.isActive == true) return
+        tokenUsageJob = viewModelScope.launch {
+            try {
+                val quota = chatRepository.getModelHealth().chatQuota
+                _tokenUsage.value = TokenUsageState(
+                    totalTokens = quota?.totalTokens,
+                    updatedAt = quota?.updatedAt,
+                    error = false
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _tokenUsage.value = _tokenUsage.value.copy(error = true)
+            }
+        }
     }
 
     fun shuffleProfile() {
@@ -371,5 +404,6 @@ class ChatViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         streamJob?.cancel()
+        tokenUsageJob?.cancel()
     }
 }
