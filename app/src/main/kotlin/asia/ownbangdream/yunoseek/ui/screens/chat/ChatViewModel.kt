@@ -222,50 +222,7 @@ class ChatViewModel @Inject constructor(
 
                 assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
                 chatRepository.updateMessageStreaming(assistantMsgId, true)
-
-                val assistantContent = StringBuilder()
-                val reasoningContent = StringBuilder()
-                var lastFlushTime = 0L
-                val flushIntervalMs = 100L
-
-                suspend fun flushIfNeeded(force: Boolean) {
-                    val now = System.currentTimeMillis()
-                    if (force || now - lastFlushTime >= flushIntervalMs) {
-                        val aid = assistantMsgId ?: return
-                        chatRepository.setMessageContent(aid, assistantContent.toString())
-                        if (reasoningContent.isNotEmpty()) {
-                            chatRepository.setMessageReasoning(aid, reasoningContent.toString())
-                        }
-                        lastFlushTime = now
-                    }
-                }
-
-                chatRepository.chatStream(request).collect { event ->
-                    when (event) {
-                        is SseEvent.Delta -> {
-                            assistantContent.append(event.content)
-                            flushIfNeeded(force = false)
-                        }
-                        is SseEvent.ReasoningDelta -> {
-                            reasoningContent.append(event.content)
-                            flushIfNeeded(force = false)
-                        }
-                        is SseEvent.SearchResults -> {
-                            chatRepository.setMessageSearchResults(assistantMsgId, event.results)
-                        }
-                        is SseEvent.Error -> {
-                            _error.value = event.message
-                        }
-                        is SseEvent.Done -> {
-                            chatRepository.updateConversationPreview(
-                                conversationId,
-                                assistantContent.toString().take(100)
-                            )
-                        }
-                    }
-                }
-                // Final flush to guarantee the last batch is persisted
-                flushIfNeeded(force = true)
+                streamAssistantResponse(conversationId, requireNotNull(assistantMsgId), request)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -275,6 +232,134 @@ class ChatViewModel @Inject constructor(
                 _isStreaming.value = false
             }
         }
+    }
+
+    /** Retry an assistant answer in place while preserving the previous version. */
+    fun retryMessage(messageId: String) {
+        if (_isStreaming.value) return
+        val conversationId = _selectedConversationId.value ?: return
+        val target = uiState.value.messages
+            .firstOrNull { it.message.id == messageId }
+            ?.message
+            ?: return
+        if (target.role != MessageRole.ASSISTANT || target.isStreaming) return
+
+        _isStreaming.value = true
+        _error.value = null
+        streamJob = viewModelScope.launch {
+            var assistantMsgId: String? = null
+            try {
+                chatRepository.startNewMessageVersion(messageId) ?: return@launch
+                assistantMsgId = messageId
+                val currentSettings = settingsRepository.settingsFlow.first()
+                val history = chatRepository.getMessagesForRetry(conversationId, messageId)
+                val request = buildChatRequest(history, currentSettings)
+                chatRepository.updateMessageStreaming(messageId, true)
+                streamAssistantResponse(conversationId, messageId, request)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = e.message ?: e.toString()
+            } finally {
+                assistantMsgId?.let { chatRepository.updateMessageStreaming(it, false) }
+                _isStreaming.value = false
+            }
+        }
+    }
+
+    /** Edit a user message by truncating it and all generated content after it. */
+    fun editMessage(messageId: String) {
+        if (_isStreaming.value) return
+        val conversationId = _selectedConversationId.value ?: return
+        val target = uiState.value.messages.firstOrNull { it.message.id == messageId }?.message
+        if (target?.role != MessageRole.USER) return
+        viewModelScope.launch {
+            chatRepository.deleteFromMessage(conversationId, messageId)
+        }
+    }
+
+    fun switchMessageVersion(messageId: String, targetVersion: Int) {
+        if (_isStreaming.value) return
+        viewModelScope.launch {
+            chatRepository.switchMessageVersion(messageId, targetVersion)
+        }
+    }
+
+    private fun buildChatRequest(
+        history: List<MessageWithAttachments>,
+        currentSettings: Settings
+    ): ChatRequestDto {
+        val messages = history.map { item ->
+            val msg = item.message
+            val imageDataUris = item.attachments
+                .filter { it.type == AttachmentType.IMAGE }
+                .map { attachment ->
+                    "data:${attachment.mimeType};base64,${attachment.base64String}"
+                }
+            ChatMessageDto(
+                role = msg.role.name.lowercase(),
+                content = ChatMessageContent.from(msg.content, imageDataUris),
+                reasoningContent = msg.reasoning,
+                profileKey = currentSettings.currentProfileKey,
+                profileName = null
+            )
+        }
+        return ChatRequestDto(
+            messages = messages,
+            reasoning = currentSettings.reasoningEnabled,
+            reasoningEffort = currentSettings.reasoningEffort,
+            webSearch = currentSettings.webSearchEnabled,
+            profileKey = currentSettings.currentProfileKey,
+            locale = currentSettings.locale.name
+        )
+    }
+
+    private suspend fun streamAssistantResponse(
+        conversationId: String,
+        assistantMsgId: String,
+        request: ChatRequestDto
+    ) {
+        val assistantContent = StringBuilder()
+        val reasoningContent = StringBuilder()
+        var lastFlushTime = 0L
+        val flushIntervalMs = 100L
+
+        suspend fun flushIfNeeded(force: Boolean) {
+            val now = System.currentTimeMillis()
+            if (force || now - lastFlushTime >= flushIntervalMs) {
+                chatRepository.setMessageContent(assistantMsgId, assistantContent.toString())
+                if (reasoningContent.isNotEmpty()) {
+                    chatRepository.setMessageReasoning(assistantMsgId, reasoningContent.toString())
+                }
+                lastFlushTime = now
+            }
+        }
+
+        chatRepository.chatStream(request).collect { event ->
+            when (event) {
+                is SseEvent.Delta -> {
+                    assistantContent.append(event.content)
+                    flushIfNeeded(force = false)
+                }
+                is SseEvent.ReasoningDelta -> {
+                    reasoningContent.append(event.content)
+                    flushIfNeeded(force = false)
+                }
+                is SseEvent.SearchResults -> {
+                    chatRepository.setMessageSearchResults(assistantMsgId, event.results)
+                }
+                is SseEvent.Error -> {
+                    _error.value = event.message
+                }
+                is SseEvent.Done -> {
+                    chatRepository.updateConversationPreview(
+                        conversationId,
+                        assistantContent.toString().take(100)
+                    )
+                }
+            }
+        }
+        flushIfNeeded(force = true)
     }
 
     fun stopStreaming() {
