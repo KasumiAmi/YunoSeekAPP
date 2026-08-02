@@ -12,6 +12,7 @@
 
 - 当前实现目标是 `feature/compose-rewrite` 分支；不得按原版 main 的 Expo 结构添加依赖或代码。
 - Web 服务根目录为 `C:\Users\Toyama Kasumi\Desktop\deepseek-chat-local`，Android 工程根目录为当前计划所在项目。
+- `deepseek-chat-local` 当前不是 Git 仓库；Web-only 任务不执行 Git commit，以任务报告、文件清单和测试输出作为验收证据。Android 仓库提交必须使用 `git commit --only <task-files>`，不得带入既有暂存改动。
 - `YUNOSEEK_AUTH_ENABLED` 默认为 `false`；任何 provider 配置不完整时，该 provider 不出现在客户端配置中。
 - Client Secret、OAuth Access Token 和服务端 session secret 只能存在服务端配置或环境变量，不得进入 `public/`、Android 源码、APK、提交记录或测试 fixture。
 - OAuth transaction 有效期 10 分钟且只能消费一次；mobile ticket 有效期 2 分钟且只能消费一次。
@@ -101,11 +102,11 @@ Expected: FAIL because `auth-store.js` is not implemented yet.
 
 Validate `kind` against the five allowed directories, reject path separators in keys, create directories lazily, write compact JSON to a unique temp file, and rename it over the target. `readJson` returns `null` only for `ENOENT`; other filesystem or JSON errors propagate.
 
-- [ ] **Step 7: Run Task 1 tests and commit only Task 1 files**
+- [ ] **Step 7: Run Task 1 tests and record the Web-only deliverable**
 
 Run: `npm test -- test/auth-identity.test.mjs test/auth-store.test.mjs`
 
-Expected: all Task 1 tests pass with zero failures. Commit: `feat(auth): add identity helpers and auth file store`.
+Expected: all Task 1 tests pass with zero failures. Because the Web root is not a Git checkout, leave the two Web files in place and write their absolute paths plus the test output into the task report; do not run a Git commit.
 
 ## Task 2: GitHub、Microsoft、QQ provider 适配器
 
@@ -188,11 +189,11 @@ YUNOSEEK_QQ_APP_ID=
 YUNOSEEK_QQ_APP_SECRET=
 ```
 
-- [ ] **Step 5: Run provider tests and commit Task 2**
+- [ ] **Step 5: Run provider tests and record the Web-only deliverable**
 
 Run: `npm test -- test/auth-providers.test.mjs`
 
-Expected: all provider fixture tests pass with no network requests to real providers. Commit: `feat(auth): add github microsoft and qq adapters`.
+Expected: all provider fixture tests pass with no network requests to real providers. Leave the Web files in place and record the file list and test output in the task report; do not run a Git commit.
 
 ## Task 3: 账户、会话、OAuth 回调和引继码认领服务
 
@@ -262,11 +263,11 @@ Load `auth` from environment variables and file config without logging secrets. 
 
 Start the exported server handler on an ephemeral port with a temp auth root and disabled provider config. Assert `/api/auth/config` returns no enabled providers, `/api/auth/me` returns 401, `/api/auth/logout` clears the cookie, and existing handoff interop tests still pass. Use provider fetch fixtures only; do not call QQ/GitHub/Microsoft.
 
-- [ ] **Step 7: Run all Web tests and commit Task 3**
+- [ ] **Step 7: Run all Web tests and record the Web-only deliverable**
 
 Run: `npm test`
 
-Expected: the complete existing Web suite and new auth tests pass with zero failures. Commit: `feat(auth): add account sessions and oauth callbacks`.
+Expected: the complete existing Web suite and new auth tests pass with zero failures. Leave the Web files in place and record the file list and test output in the task report; do not run a Git commit.
 
 ## Task 4: Web 登录入口与账户同步界面
 
@@ -314,11 +315,11 @@ Use the existing modal/dialog conventions, existing locale copy mechanism, and e
 
 After local state restoration and before periodic push, choose account snapshot mode when `/api/auth/me` returns an account. Keep the current handoff token in localStorage for anonymous users. When the user claims a handoff, replace the local snapshot with the server merged result only after a successful response and update the displayed token with the rotated token.
 
-- [ ] **Step 5: Run UI/static tests and commit Task 4**
+- [ ] **Step 5: Run UI/static tests and record the Web-only deliverable**
 
 Run: `npm test -- test/auth-ui.test.mjs test/handoff-card-favorites.test.mjs test/handoff-interop.test.mjs`
 
-Expected: all selected tests pass. Commit: `feat(web): add optional account login and sync panel`.
+Expected: all selected tests pass. Leave the Web files in place and record the file list and test output in the task report; do not run a Git commit.
 
 ## Task 5: Compose Android 会话与系统浏览器回调
 
@@ -382,9 +383,11 @@ Run: `./gradlew :app:testDebugUnitTest --tests '*Auth*'` and `./gradlew :app:ass
 
 Expected: auth tests pass and the existing Debug APK builds successfully without changing the app package or the existing handoff screen behavior.
 
-- [ ] **Step 7: Commit Task 5**
+- [ ] **Step 7: Commit Task 5 without touching existing staged files**
 
-Commit: `feat(android): add optional account session and oauth callback`.
+Run: `git commit --only app/src/main/AndroidManifest.xml app/src/main/kotlin/asia/ownbangdream/yunoseek/data/auth app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/api/AuthApi.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/dto/AuthDtos.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/MainActivity.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/NetworkClient.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/settings/SettingsScreen.kt app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/screens/settings/SettingsViewModel.kt -m "feat(android): add optional account session and oauth callback"`.
+
+Expected: the commit contains only Task 5 files and the pre-existing staged files remain staged but uncommitted.
 
 ## Task 6: 全量验证、配置说明和记忆日志
 
