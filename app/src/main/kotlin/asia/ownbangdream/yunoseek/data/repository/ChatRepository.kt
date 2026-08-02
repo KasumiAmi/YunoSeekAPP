@@ -1,6 +1,7 @@
 // app/src/main/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepository.kt
 package asia.ownbangdream.yunoseek.data.repository
 
+import androidx.room.withTransaction
 import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.handoff.HandoffConverter
@@ -11,6 +12,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
+import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
@@ -182,6 +184,101 @@ class ChatRepository(
     ): List<MessageWithAttachments> {
         return messageDao.getByConversationWithAttachments(conversationId)
     }
+
+    /**
+     * Save the visible assistant answer as a stable snapshot and prepare a new
+     * empty answer slot for streaming. The whole operation is atomic so a
+     * failed retry cannot leave the message pointing at a missing version.
+     */
+    suspend fun startNewMessageVersion(messageId: String): Int? = database.withTransaction {
+        val current = messageDao.getById(messageId)
+            ?.takeIf { it.role == MessageRole.ASSISTANT }
+            ?: return@withTransaction null
+
+        val existingCount = maxOf(1, current.versionCount, current.currentVersion + 1)
+        val nextVersion = existingCount
+        messageDao.upsertVersion(
+            MessageVersionEntity(
+                id = versionId(messageId, current.currentVersion),
+                messageId = messageId,
+                versionIndex = current.currentVersion,
+                content = current.content,
+                reasoning = current.reasoning,
+                searchResults = current.searchResults
+            )
+        )
+        messageDao.upsert(
+            current.copy(
+                content = "",
+                reasoning = null,
+                searchResults = null,
+                isStreaming = true,
+                currentVersion = nextVersion,
+                versionCount = nextVersion + 1
+            )
+        )
+        nextVersion
+    }
+
+    /** Switch an assistant message to a previously persisted answer version. */
+    suspend fun switchMessageVersion(messageId: String, targetVersion: Int): Boolean =
+        database.withTransaction {
+            val current = messageDao.getById(messageId)
+                ?.takeIf { it.role == MessageRole.ASSISTANT }
+                ?: return@withTransaction false
+            val versionCount = maxOf(1, current.versionCount, current.currentVersion + 1)
+            if (targetVersion !in 0 until versionCount) return@withTransaction false
+            if (targetVersion == current.currentVersion) return@withTransaction true
+
+            val target = messageDao.getVersion(messageId, targetVersion)
+                ?: return@withTransaction false
+            messageDao.upsertVersion(
+                MessageVersionEntity(
+                    id = versionId(messageId, current.currentVersion),
+                    messageId = messageId,
+                    versionIndex = current.currentVersion,
+                    content = current.content,
+                    reasoning = current.reasoning,
+                    searchResults = current.searchResults
+                )
+            )
+            messageDao.upsert(
+                current.copy(
+                    content = target.content,
+                    reasoning = target.reasoning,
+                    searchResults = target.searchResults,
+                    isStreaming = false,
+                    currentVersion = targetVersion,
+                    versionCount = versionCount
+                )
+            )
+            true
+        }
+
+    /** Delete the selected message and every later message in the same chat. */
+    suspend fun deleteFromMessage(conversationId: String, messageId: String) {
+        database.withTransaction {
+            val messages = messageDao.getByConversation(conversationId)
+                .sortedBy { it.createdAt }
+            val selectedIndex = messages.indexOfFirst { it.id == messageId }
+            if (selectedIndex >= 0) {
+                messages.drop(selectedIndex).forEach { messageDao.delete(it) }
+            }
+        }
+    }
+
+    /** Return the request history for retry without including its target answer. */
+    suspend fun getMessagesForRetry(
+        conversationId: String,
+        assistantMessageId: String
+    ): List<MessageWithAttachments> {
+        return messageDao.getByConversationWithAttachments(conversationId)
+            .sortedBy { it.message.createdAt }
+            .filterNot { it.message.id == assistantMessageId }
+    }
+
+    private fun versionId(messageId: String, versionIndex: Int): String =
+        "$messageId-v$versionIndex"
 
     // ===== Chat / SSE =====
 
