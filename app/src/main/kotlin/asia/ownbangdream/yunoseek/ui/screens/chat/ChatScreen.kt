@@ -1,6 +1,8 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -81,6 +83,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.data.attachment.ImageAttachmentLoader
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.i18n.I18n
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.i18n.Locale
@@ -144,6 +147,27 @@ fun ChatScreen(
         if (pendingAttachments.none { it.id == draft.id }) {
             pendingAttachments = pendingAttachments + draft
         }
+    }
+
+    fun copyMessage(text: String) {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(ClipData.newPlainText(I18n.t("copy"), text))
+        Toast.makeText(context, I18n.t("copied"), Toast.LENGTH_SHORT).show()
+    }
+
+    fun editMessage(message: MessageWithAttachments) {
+        composerText = message.message.content
+        pendingAttachments = message.attachments.map { attachment ->
+            AttachmentDraft(
+                id = attachment.id,
+                type = attachment.type,
+                base64String = attachment.base64String,
+                fileName = attachment.fileName,
+                mimeType = attachment.mimeType,
+                sizeBytes = attachment.sizeBytes
+            )
+        }
+        viewModel.editMessage(message.message.id)
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
@@ -343,7 +367,11 @@ fun ChatScreen(
                                 profile = profile,
                                 modifier = Modifier.fillMaxSize(),
                                 topPadding = topBarHeight + announcementBannerHeight,
-                                bottomPadding = 120.dp
+                                bottomPadding = 120.dp,
+                                onCopy = ::copyMessage,
+                                onEdit = ::editMessage,
+                                onRetry = viewModel::retryMessage,
+                                onSwitchVersion = viewModel::switchMessageVersion
                             )
                         }
                     }

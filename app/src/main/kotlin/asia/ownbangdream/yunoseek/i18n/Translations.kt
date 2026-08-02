@@ -230,5 +230,23 @@ object Translations {
         "migrationGuideTitle" to mapOf(Locale.ZH_CN to "从旧版本引继", Locale.ZH_HK to "從舊版本引繼", Locale.ZH_TW to "從舊版本引繼", Locale.JA_JP to "旧バージョンから引き継ぐ"),
         "migrationGuideDesc" to mapOf(Locale.ZH_CN to "请在旧版本中打开设置页面，点击引继码管理，创建引继码后将代码输入下方", Locale.ZH_HK to "請在舊版本中打開設定頁面，點擊引繼碼管理，建立引繼碼後將代碼輸入下方", Locale.ZH_TW to "請在舊版本中打開設定頁面，點擊引繼碼管理，建立引繼碼後將代碼輸入下方", Locale.JA_JP to "旧バージョンで設定を開き、引き継ぎコード管理からコードを作成して下に入力してください"),
         "selfTalkWelcome" to mapOf(Locale.ZH_CN to "我有点讨厌自说自话...", Locale.ZH_HK to "我有點討厭自說自話...", Locale.ZH_TW to "我有點討厭自言自語...", Locale.JA_JP to "独り言は少し嫌いなんだ…"),
+        "previousAnswer" to mapOf(
+            Locale.ZH_CN to "\u4E0A\u4E00\u6761\u56DE\u7B54",
+            Locale.ZH_HK to "\u4E0A\u4E00\u500B\u56DE\u7B54",
+            Locale.ZH_TW to "\u4E0A\u4E00\u500B\u56DE\u7B54",
+            Locale.JA_JP to "\u524D\u306E\u56DE\u7B54"
+        ),
+        "nextAnswer" to mapOf(
+            Locale.ZH_CN to "\u4E0B\u4E00\u6761\u56DE\u7B54",
+            Locale.ZH_HK to "\u4E0B\u4E00\u500B\u56DE\u7B54",
+            Locale.ZH_TW to "\u4E0B\u4E00\u500B\u56DE\u7B54",
+            Locale.JA_JP to "\u6B21\u306E\u56DE\u7B54"
+        ),
+        "editDraft" to mapOf(
+            Locale.ZH_CN to "\u7F16\u8F91\u6D88\u606F",
+            Locale.ZH_HK to "\u7DE8\u8F2F\u8A0A\u606F",
+            Locale.ZH_TW to "\u7DE8\u8F2F\u8A0A\u606F",
+            Locale.JA_JP to "\u30E1\u30C3\u30BB\u30FC\u30B8\u3092\u7DE8\u96C6"
+        ),
     )
 }

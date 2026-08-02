@@ -31,9 +31,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +81,32 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+internal data class MessageActionState(
+    val showUserActions: Boolean,
+    val showAssistantActions: Boolean,
+    val versionLabel: String?,
+    val canGoPrevious: Boolean,
+    val canGoNext: Boolean
+)
+
+internal fun messageActionState(message: MessageEntity): MessageActionState {
+    val versionCount = maxOf(1, message.versionCount, message.currentVersion + 1)
+    val currentVersion = message.currentVersion.coerceIn(0, versionCount - 1)
+    val complete = !message.isStreaming
+    return MessageActionState(
+        showUserActions = message.role == MessageRole.USER && complete,
+        showAssistantActions = message.role == MessageRole.ASSISTANT &&
+            complete && message.content.isNotBlank(),
+        versionLabel = if (message.role == MessageRole.ASSISTANT && versionCount > 1) {
+            "${currentVersion + 1}/$versionCount"
+        } else {
+            null
+        },
+        canGoPrevious = currentVersion > 0,
+        canGoNext = currentVersion < versionCount - 1
+    )
+}
+
 @Composable
 fun ConversationList(
     messages: List<MessageWithAttachments>,
@@ -82,7 +114,11 @@ fun ConversationList(
     profile: Profile?,
     modifier: Modifier = Modifier,
     topPadding: Dp = 0.dp,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    onCopy: (String) -> Unit = {},
+    onEdit: (MessageWithAttachments) -> Unit = {},
+    onRetry: (String) -> Unit = {},
+    onSwitchVersion: (String, Int) -> Unit = { _, _ -> }
 ) {
     val listState = rememberLazyListState()
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -148,7 +184,11 @@ fun ConversationList(
                 maxWidth = maxWidth,
                 brandColor = brandColor,
                 avatarUrl = avatarUrl,
-                modifier = animModifier
+                modifier = animModifier,
+                onCopy = onCopy,
+                onEdit = onEdit,
+                onRetry = onRetry,
+                onSwitchVersion = onSwitchVersion
             )
         }
 
@@ -176,10 +216,15 @@ private fun MessageBubble(
     maxWidth: Dp,
     brandColor: Color,
     avatarUrl: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCopy: (String) -> Unit,
+    onEdit: (MessageWithAttachments) -> Unit,
+    onRetry: (String) -> Unit,
+    onSwitchVersion: (String, Int) -> Unit
 ) {
     val isUser = message.role == MessageRole.USER
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val actionState = messageActionState(message)
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (isUser) {
@@ -214,7 +259,19 @@ private fun MessageBubble(
                         }
                     }
                 }
-                TimestampText(message.createdAt)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TimestampText(message.createdAt)
+                    if (actionState.showUserActions) {
+                        MessageActionButtons(
+                            message = message,
+                            actionState = actionState,
+                            onCopy = onCopy,
+                            onEdit = { onEdit(MessageWithAttachments(message, attachments)) },
+                            onRetry = onRetry,
+                            onSwitchVersion = onSwitchVersion
+                        )
+                    }
+                }
             }
         } else {
             // Assistant: Row with avatar + transparent content directly on page background
@@ -242,7 +299,104 @@ private fun MessageBubble(
                         messageId = message.id,
                         rawJson = message.searchResults
                     )
-                    TimestampText(message.createdAt)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TimestampText(message.createdAt)
+                        if (actionState.showAssistantActions) {
+                            MessageActionButtons(
+                                message = message,
+                                actionState = actionState,
+                                onCopy = onCopy,
+                                onEdit = { onEdit(MessageWithAttachments(message, attachments)) },
+                                onRetry = onRetry,
+                                onSwitchVersion = onSwitchVersion
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageActionButtons(
+    message: MessageEntity,
+    actionState: MessageActionState,
+    onCopy: (String) -> Unit,
+    onEdit: () -> Unit,
+    onRetry: (String) -> Unit,
+    onSwitchVersion: (String, Int) -> Unit
+) {
+    val actionTint = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        IconButton(
+            onClick = { onCopy(message.content) },
+            modifier = Modifier.size(30.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.ContentCopy,
+                contentDescription = t("copy"),
+                tint = actionTint,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+        if (message.role == MessageRole.USER) {
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = t("editDraft"),
+                    tint = actionTint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            IconButton(
+                onClick = { onRetry(message.id) },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = t("retry"),
+                    tint = actionTint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            actionState.versionLabel?.let { label ->
+                IconButton(
+                    onClick = { onSwitchVersion(message.id, message.currentVersion - 1) },
+                    enabled = actionState.canGoPrevious,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = t("previousAnswer"),
+                        tint = actionTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    color = actionTint,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+                IconButton(
+                    onClick = { onSwitchVersion(message.id, message.currentVersion + 1) },
+                    enabled = actionState.canGoNext,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = t("nextAnswer"),
+                        tint = actionTint,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
