@@ -7,6 +7,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
+import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -73,4 +74,28 @@ interface MessageDao {
 
     @Query("UPDATE messages SET search_results = :json WHERE id = :id")
     suspend fun updateSearchResults(id: String, json: String)
+
+    @Query(
+        """
+        SELECT * FROM message_versions
+        WHERE message_id = :messageId
+        ORDER BY version_index ASC
+        """
+    )
+    fun observeVersions(messageId: String): Flow<List<MessageVersionEntity>>
+
+    @Query(
+        """
+        SELECT * FROM message_versions
+        WHERE message_id = :messageId AND version_index = :versionIndex
+        LIMIT 1
+        """
+    )
+    suspend fun getVersion(messageId: String, versionIndex: Int): MessageVersionEntity?
+
+    @Upsert
+    suspend fun upsertVersion(entity: MessageVersionEntity)
+
+    @Query("DELETE FROM message_versions WHERE message_id = :messageId")
+    suspend fun deleteVersions(messageId: String)
 }

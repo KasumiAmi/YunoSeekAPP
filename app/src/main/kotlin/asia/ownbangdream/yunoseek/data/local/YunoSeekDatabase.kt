@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import asia.ownbangdream.yunoseek.data.local.converter.RoomConverters
 import asia.ownbangdream.yunoseek.data.local.dao.AttachmentDao
 import asia.ownbangdream.yunoseek.data.local.dao.ConversationDao
@@ -12,6 +14,7 @@ import asia.ownbangdream.yunoseek.data.local.dao.MessageDao
 import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
+import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 
 /**
  * YunoSeek Room Database（spec 5.1）。
@@ -20,9 +23,10 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
     entities = [
         ConversationEntity::class,
         MessageEntity::class,
-        AttachmentEntity::class
+        AttachmentEntity::class,
+        MessageVersionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -42,7 +46,45 @@ abstract class YunoSeekDatabase : RoomDatabase() {
                     context.applicationContext,
                     YunoSeekDatabase::class.java,
                     "yunoseek.db"
-                ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration()
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+
+        /** Preserve existing chat data while adding persisted answer versions. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE messages ADD COLUMN current_version INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE messages ADD COLUMN version_count INTEGER NOT NULL DEFAULT 1"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS message_versions (
+                        id TEXT NOT NULL,
+                        message_id TEXT NOT NULL,
+                        version_index INTEGER NOT NULL,
+                        content TEXT NOT NULL,
+                        reasoning TEXT,
+                        search_results TEXT,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(message_id) REFERENCES messages(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_message_versions_message_id_version_index " +
+                        "ON message_versions(message_id, version_index)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_message_versions_message_id " +
+                        "ON message_versions(message_id)"
+                )
             }
         }
     }

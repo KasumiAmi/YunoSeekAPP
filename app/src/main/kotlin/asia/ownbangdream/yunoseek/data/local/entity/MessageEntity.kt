@@ -36,5 +36,9 @@ data class MessageEntity(
     @ColumnInfo(name = "is_streaming")
     val isStreaming: Boolean,
     @ColumnInfo(name = "search_results")
-    val searchResults: String?
+    val searchResults: String?,
+    @ColumnInfo(name = "current_version", defaultValue = "0")
+    val currentVersion: Int = 0,
+    @ColumnInfo(name = "version_count", defaultValue = "1")
+    val versionCount: Int = 1
 )
