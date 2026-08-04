@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +45,9 @@ import asia.ownbangdream.yunoseek.ui.splash.SplashTimeline
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+internal const val SPLASH_LOGO_CONTAINER_SIZE_DP = 112
+internal const val SPLASH_LOGO_CONTENT_INSET_DP = 8
 
 /**
  * Splash 启动画面（对齐 RN AppSplash.tsx）。
@@ -121,23 +122,21 @@ fun Splash(
         val screenWidthDp = maxWidth.value
         val screenHeightDp = maxHeight.value
 
-        // Logo：88×88，borderRadius 22，top:60 center
+        // Logo：88×88，top:60 center，直接显示透明 logo 资源
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = 60.dp)
-                .size(88.dp)
+                .size(SPLASH_LOGO_CONTAINER_SIZE_DP.dp)
                 .scale(logoScale.value)
                 .alpha(logoAlpha.value)
-                .clip(RoundedCornerShape(22.dp))
-                .background(brand)
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(SPLASH_LOGO_CONTENT_INSET_DP.dp)
             )
         }
 

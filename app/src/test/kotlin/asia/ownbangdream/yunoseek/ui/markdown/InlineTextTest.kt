@@ -64,4 +64,20 @@ class InlineTextTest {
         val result = inlineToAnnotatedString(listOf(MdInline.LineBreak(hard = true)))
         assertThat(result.text).isEqualTo("\n")
     }
+
+    @Test
+    fun `nested math inline is detected`() {
+        val inlines = listOf(
+            MdInline.Strong(
+                listOf(MdInline.Text("energy "), MdInline.MathInline("E=mc^2"))
+            )
+        )
+
+        assertThat(containsMath(inlines)).isTrue()
+    }
+
+    @Test
+    fun `plain inline text has no math`() {
+        assertThat(containsMath(listOf(MdInline.Text("plain text")))).isFalse()
+    }
 }

@@ -2,24 +2,52 @@ package asia.ownbangdream.yunoseek.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import asia.ownbangdream.yunoseek.data.auth.AuthProviderLaunch
+import asia.ownbangdream.yunoseek.data.auth.AuthSession
+import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
 import asia.ownbangdream.yunoseek.data.datastore.Settings
+import asia.ownbangdream.yunoseek.data.remote.api.AuthApi
+import asia.ownbangdream.yunoseek.data.remote.dto.AuthProviderDto
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import asia.ownbangdream.yunoseek.data.repository.ModelUsageRepository
+import asia.ownbangdream.yunoseek.data.repository.ModelUsageState
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val repo: SettingsRepository
+    private val repo: SettingsRepository,
+    private val modelUsageRepository: ModelUsageRepository? = null,
+    private val authSessionRepository: AuthSessionRepository? = null,
+    private val authApi: AuthApi? = null
 ) : ViewModel() {
 
     val state: StateFlow<Settings> = repo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
+    val modelUsage: StateFlow<ModelUsageState> = modelUsageRepository?.state
+        ?: kotlinx.coroutines.flow.MutableStateFlow(ModelUsageState())
+
+    val authSession: StateFlow<AuthSession?> = authSessionRepository?.session
+        ?.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        ?: MutableStateFlow(null)
+
+    private val _authProviders = MutableStateFlow<List<AuthProviderDto>>(emptyList())
+    val authProviders: StateFlow<List<AuthProviderDto>> = _authProviders
+
+    val authError: StateFlow<String?> = authSessionRepository?.lastError
+        ?: MutableStateFlow(null)
+
+    fun refreshModelUsage() = viewModelScope.launch {
+        modelUsageRepository?.refresh()
+    }
 
     fun cycleThemeMode() = viewModelScope.launch {
         val next = when (state.value.themeMode) {
@@ -50,5 +78,45 @@ class SettingsViewModel @Inject constructor(
 
     fun toggleLiquidGlass() = viewModelScope.launch {
         repo.setLiquidGlassEnabled(!state.value.liquidGlassEnabled)
+    }
+
+    fun refreshAuth() = viewModelScope.launch {
+        val api = authApi ?: return@launch
+        runCatching { api.getConfig() }
+            .onSuccess { config ->
+                _authProviders.value = if (config.enabled) {
+                    config.providers.mapNotNull { provider ->
+                        val normalized = AuthProviderLaunch.normalizeProvider(provider.id) ?: return@mapNotNull null
+                        provider.copy(id = normalized)
+                    }.distinctBy { it.id }
+                } else {
+                    emptyList()
+                }
+            }
+            .onFailure { _authProviders.value = emptyList() }
+
+        val current = authSession.value
+        if (current != null) {
+            val result = runCatching { api.getMe().account }
+            result.getOrNull()?.let { account ->
+                authSessionRepository?.updateAccount(account)
+            }
+            if (result.isFailure && authSession.value != null) {
+                authSessionRepository?.setError("登录状态刷新失败，可重试。")
+            }
+        }
+    }
+
+    fun authLoginUrl(providerId: String): String? =
+        AuthProviderLaunch.buildLoginUrl(AuthProviderLaunch.DEFAULT_BASE_URL, providerId)
+
+    fun clearAuthError() {
+        authSessionRepository?.clearError()
+    }
+
+    fun logout() = viewModelScope.launch {
+        runCatching { authApi?.logout() }
+        authSessionRepository?.clear()
+        authSessionRepository?.clearError()
     }
 }

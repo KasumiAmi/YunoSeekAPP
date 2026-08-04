@@ -1,5 +1,7 @@
 // app/build.gradle.kts
 import java.util.Properties
+import java.text.SimpleDateFormat
+import java.util.Date
 
 plugins {
     alias(libs.plugins.android.application)
@@ -32,6 +34,9 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // 构建时间（关于页显示）
+        buildConfigField("String", "BUILD_TIME", "\"${SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date())}\"")
     }
 
     signingConfigs {

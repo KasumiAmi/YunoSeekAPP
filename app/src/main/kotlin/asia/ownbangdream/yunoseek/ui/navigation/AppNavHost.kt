@@ -1,6 +1,11 @@
 // app/src/main/kotlin/asia/ownbangdream/yunoseek/ui/navigation/AppNavHost.kt
 package asia.ownbangdream.yunoseek.ui.navigation
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import asia.ownbangdream.yunoseek.data.auth.AuthSession
 
 /**
  * 应用导航图（spec 9.1）。
@@ -19,13 +25,38 @@ import androidx.navigation.compose.composable
  * 其余路由暂用占位 Composable，待后续 Phase 接入。
  */
 @Composable
-fun AppNavHost(navController: NavHostController, startDestination: String = Routes.CHAT) {
+fun AppNavHost(
+    navController: NavHostController,
+    startDestination: String = Routes.CHAT,
+    authSession: AuthSession? = null,
+    onAuthRequest: () -> Unit = {}
+) {
     NavHost(
         navController = navController,
-        startDestination = startDestination
+        startDestination = startDestination,
+        enterTransition = {
+            fadeIn(animationSpec = tween(220)) +
+                slideInHorizontally(animationSpec = tween(220)) { it / 10 }
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(160)) +
+                slideOutHorizontally(animationSpec = tween(160)) { -it / 10 }
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(220)) +
+                slideInHorizontally(animationSpec = tween(220)) { -it / 10 }
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(160)) +
+                slideOutHorizontally(animationSpec = tween(160)) { it / 10 }
+        }
     ) {
         composable(Routes.CHAT) {
-            asia.ownbangdream.yunoseek.ui.screens.chat.ChatScreen(navController)
+            asia.ownbangdream.yunoseek.ui.screens.chat.ChatScreen(
+                navController = navController,
+                authSession = authSession,
+                onAuthRequest = onAuthRequest
+            )
         }
         composable(Routes.ABOUT) {
             asia.ownbangdream.yunoseek.ui.screens.about.AboutScreen(navController)

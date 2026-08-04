@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -23,6 +24,7 @@ data class AnnouncementUiState(
     val history: List<AnnouncementDto> = emptyList(),
     val unread: Boolean = false,
     val bannerDismissed: Boolean = false,
+    val hasNewArrival: Boolean = false,
     val detailVisible: Boolean = false,
     val loading: Boolean = false
 )
@@ -35,36 +37,42 @@ class AnnouncementViewModel @Inject constructor(
 
     private val announcementHistory = MutableStateFlow<List<AnnouncementDto>>(emptyList())
     private val dismissedIdentity = MutableStateFlow<String?>(null)
+    private val newArrivalIdentity = MutableStateFlow<String?>(null)
     private val detailVisible = MutableStateFlow(false)
     private val loading = MutableStateFlow(false)
     private val refreshMutex = Mutex()
+    private var hasLoadedSuccessfully = false
 
-    val state: StateFlow<AnnouncementUiState> = combine(
+    private val presentationState = combine(
         announcementHistory,
         dismissedIdentity,
         detailVisible,
         loading,
-        settingsRepository.settingsFlow
-    ) { items, dismissed, details, isLoading, settings ->
+        newArrivalIdentity
+    ) { items, dismissed, details, isLoading, arrivalIdentity ->
         val latest = items.firstOrNull()
         val identity = announcementIdentity(latest)
         AnnouncementUiState(
             announcement = latest,
             history = items,
-            unread = identity != null && identity != settings.announcementSeen,
             bannerDismissed = identity != null && identity == dismissed,
+            hasNewArrival = identity != null && identity == arrivalIdentity && identity != dismissed,
             detailVisible = details,
             loading = isLoading
         )
-    }.stateIn(
+    }
+
+    val state: StateFlow<AnnouncementUiState> = presentationState
+        .combine(settingsRepository.settingsFlow) { current, settings ->
+            current.copy(
+                unread = announcementIdentity(current.announcement) != null &&
+                    announcementIdentity(current.announcement) != settings.announcementSeen
+            )
+        }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         AnnouncementUiState()
     )
-
-    init {
-        refresh()
-    }
 
     fun refresh() {
         viewModelScope.launch { refreshNow() }
@@ -86,6 +94,13 @@ class AnnouncementViewModel @Inject constructor(
         dismissedIdentity.value = announcementIdentity(announcementHistory.value.firstOrNull())
     }
 
+    fun onConversationStarted() {
+        val currentIdentity = announcementIdentity(announcementHistory.value.firstOrNull())
+        if (currentIdentity != null && newArrivalIdentity.value == currentIdentity) {
+            newArrivalIdentity.value = null
+        }
+    }
+
     private suspend fun refreshNow() {
         refreshMutex.withLock {
             loading.value = true
@@ -96,6 +111,13 @@ class AnnouncementViewModel @Inject constructor(
                 announcementHistory.value = next
                 if (previousIdentity != nextIdentity) {
                     dismissedIdentity.value = null
+                }
+                if (!hasLoadedSuccessfully) {
+                    val seenIdentity = settingsRepository.settingsFlow.first().announcementSeen
+                    newArrivalIdentity.value = nextIdentity?.takeIf { it != seenIdentity }
+                    hasLoadedSuccessfully = true
+                } else if (previousIdentity != nextIdentity) {
+                    newArrivalIdentity.value = nextIdentity
                 }
             } catch (e: CancellationException) {
                 throw e

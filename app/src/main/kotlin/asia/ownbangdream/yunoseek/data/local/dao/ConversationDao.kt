@@ -60,4 +60,7 @@ interface ConversationDao {
 
     @Query("UPDATE conversations SET last_message_preview = :preview, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateLastMessagePreview(id: String, preview: String, updatedAt: Instant)
+
+    @Query("UPDATE conversations SET updated_at = :updatedAt WHERE id = :id")
+    suspend fun touchUpdatedAt(id: String, updatedAt: Instant)
 }

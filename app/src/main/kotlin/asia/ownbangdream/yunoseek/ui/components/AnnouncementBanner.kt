@@ -26,16 +26,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.text.HtmlCompat
 import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.glass.glassCapsule
 import asia.ownbangdream.yunoseek.ui.screens.chat.AnnouncementUiState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import top.yukonga.miuix.kmp.blur.Backdrop
 
 private val htmlTagPattern = Regex("<[^>]*>")
 
@@ -70,6 +72,10 @@ fun AnnouncementBanner(
     onOpenDetails: () -> Unit,
     onCloseDetails: () -> Unit,
     onDismiss: () -> Unit,
+    backdrop: Backdrop,
+    agslEnabled: Boolean,
+    backdropEnabled: Boolean,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
     val item = state.announcement ?: return
@@ -77,16 +83,22 @@ fun AnnouncementBanner(
     val history = state.announcementsForDisplay()
 
     val title = announcementDisplayTitle(item, t("announcement"))
+    val shape = RoundedCornerShape(23.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .heightIn(min = 40.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .glassCapsule(
+                backdrop = backdrop,
+                agslEnabled = agslEnabled,
+                backdropEnabled = backdropEnabled,
+                shape = shape
+            )
             .clickable(onClick = onOpenDetails),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp
+        shape = shape,
+        color = Color.Transparent,
+        tonalElevation = 0.dp
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 4.dp),
@@ -95,7 +107,7 @@ fun AnnouncementBanner(
             Icon(
                 imageVector = Icons.Filled.Campaign,
                 contentDescription = t("announcement"),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = accentColor,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
@@ -111,7 +123,7 @@ fun AnnouncementBanner(
                 Surface(
                     modifier = Modifier.size(7.dp),
                     shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.primary
+                    color = accentColor
                 ) {}
                 Spacer(Modifier.width(6.dp))
             }
@@ -156,15 +168,9 @@ fun AnnouncementBanner(
                                     modifier = Modifier.padding(top = 4.dp)
                                 )
                             }
-                            val body = HtmlCompat.fromHtml(
-                                entry.content,
-                                HtmlCompat.FROM_HTML_MODE_COMPACT
-                            ).toString().replace("**", "").trim()
-                            if (body.isNotEmpty()) {
-                                Text(
-                                    text = body,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            if (entry.content.isNotBlank()) {
+                                AnnouncementContent(
+                                    content = entry.content,
                                     modifier = Modifier.padding(top = 12.dp)
                                 )
                             }

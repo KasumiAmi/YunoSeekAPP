@@ -22,8 +22,8 @@ import androidx.compose.ui.text.withStyle
  *                            + underline SpanStyle, recurse children, pop.
  * - [MdInline.Image]       → italic muted text showing "[alt]".
  * - [MdInline.LineBreak]   → "\n" if hard, " " if soft.
- * - [MdInline.MathInline]  → monospace [MarkdownStyle.brandColor] text showing
- *                            the latex (placeholder for MathWebView).
+ * - [MdInline.MathInline]  → legacy monospace fallback; math-bearing blocks are
+ *                            routed to the local KaTeX WebView by MarkdownRenderer.
  * - [MdInline.HtmlInline]  → append raw html.
  */
 fun inlineToAnnotatedString(
@@ -31,6 +31,16 @@ fun inlineToAnnotatedString(
     style: MarkdownStyle = defaultTestStyle()
 ): AnnotatedString = buildAnnotatedString {
     inlines.forEach { appendInline(it, style) }
+}
+
+internal fun containsMath(inlines: List<MdInline>): Boolean = inlines.any { inline ->
+    when (inline) {
+        is MdInline.MathInline -> true
+        is MdInline.Emphasis -> containsMath(inline.inlines)
+        is MdInline.Strong -> containsMath(inline.inlines)
+        is MdInline.Link -> containsMath(inline.inlines)
+        else -> false
+    }
 }
 
 private fun AnnotatedString.Builder.appendInline(

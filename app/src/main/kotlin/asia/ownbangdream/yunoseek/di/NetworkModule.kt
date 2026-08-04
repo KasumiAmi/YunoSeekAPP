@@ -3,8 +3,11 @@ package asia.ownbangdream.yunoseek.di
 
 import android.content.Context
 import asia.ownbangdream.yunoseek.data.apk.ApkDownloader
+import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.remote.NetworkClient
+import asia.ownbangdream.yunoseek.data.remote.api.IpInfoApi
+import asia.ownbangdream.yunoseek.data.remote.api.AuthApi
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.repository.ApkUpdateRepository
 import dagger.Module
@@ -77,12 +80,41 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun provideAuthSessionRepository(@ApplicationContext context: Context): AuthSessionRepository {
+        return AuthSessionRepository(context)
+    }
+
+    @Provides
+    @Singleton
     fun provideApi(
-        @SseClient client: OkHttpClient
+        @SseClient client: OkHttpClient,
+        authSessionRepository: AuthSessionRepository
     ): YunoSeekApi {
         // 当前 Phase 用默认 baseUrl；后续可从 SettingsRepository 读取自定义 API 配置
-        return NetworkClient.createApiClient(DEFAULT_BASE_URL, client)
+        return NetworkClient.createApiClient(DEFAULT_BASE_URL, client, authSessionRepository)
     }
+
+    @Provides
+    @Singleton
+    fun provideAuthApi(
+        @SseClient client: OkHttpClient,
+        authSessionRepository: AuthSessionRepository
+    ): AuthApi = NetworkClient.createJsonApiClient(
+        baseUrl = DEFAULT_BASE_URL,
+        service = AuthApi::class.java,
+        client = client,
+        authSessionRepository = authSessionRepository
+    )
+
+    @Provides
+    @Singleton
+    fun provideIpInfoApi(
+        @ShortClient client: OkHttpClient
+    ): IpInfoApi = NetworkClient.createJsonApiClient(
+        baseUrl = "https://api.ip.sb/",
+        service = IpInfoApi::class.java,
+        client = client
+    )
 
     @Provides
     @Singleton

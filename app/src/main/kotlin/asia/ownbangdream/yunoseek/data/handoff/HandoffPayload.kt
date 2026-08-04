@@ -69,5 +69,8 @@ data class HandoffAttachment(
     @SerialName("base64String") val base64String: String,
     @SerialName("fileName") val fileName: String?,
     @SerialName("mimeType") val mimeType: String,
-    @SerialName("sizeBytes") val sizeBytes: Long
+    @SerialName("sizeBytes") val sizeBytes: Long,
+    @SerialName("name") val name: String? = null,
+    @SerialName("url") val url: String? = null,
+    @SerialName("size") val size: Long? = null
 )

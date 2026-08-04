@@ -10,6 +10,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.usage.TokenUsageRepository
 import kotlinx.serialization.json.JsonArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,7 @@ class ChatViewModelStreamingTest {
     private val dispatcher = StandardTestDispatcher()
     private val repo: ChatRepository = mock()
     private val settings: SettingsRepository = mock()
+    private val tokenUsage: TokenUsageRepository = mock()
 
     @BeforeEach
     fun setUp() {
@@ -276,4 +278,32 @@ class ChatViewModelStreamingTest {
             verify(repo).updateMessageStreaming("msg-ai", true)
             verify(repo).updateMessageStreaming("msg-ai", false)
         }
+
+    @Test
+    fun completedProviderUsageIsAddedOnceToCurrentHandoffBucket() = runTest(dispatcher) {
+        whenever(repo.createConversation("yuno")).thenReturn("conv-1")
+        whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(settings.settingsFlow).thenReturn(
+            MutableStateFlow(Settings(handoffToken = "handoff-a"))
+        )
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(
+                SseEvent.Usage(11),
+                SseEvent.Usage(19),
+                SseEvent.Delta("answer"),
+                SseEvent.Done
+            )
+        )
+
+        val vm = ChatViewModel(repo, settings, tokenUsage)
+        advanceUntilIdle()
+        vm.sendMessage("Hi")
+        advanceUntilIdle()
+
+        verify(tokenUsage).add("handoff-a", 19)
+    }
 }

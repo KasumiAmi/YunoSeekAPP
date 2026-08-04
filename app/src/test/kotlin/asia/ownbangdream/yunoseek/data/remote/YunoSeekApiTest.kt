@@ -60,11 +60,15 @@ class YunoSeekApiTest {
     @Test
     fun `getModelHealth sends GET to api-model-health`() = runTest {
         server.enqueue(
-            MockResponse().setBody("""{"models": [{"key": "gpt-4", "status": "ok"}]}""")
+            MockResponse().setBody(
+                """{"chatQuota":{"totalTokens":163531411,"updatedAt":1754092800000},"models":[{"key":"gpt-4","status":"ok"}]}"""
+            )
         )
 
         val dto = api.getModelHealth()
         assertThat(dto.models[0].status).isEqualTo("ok")
+        assertThat(dto.chatQuota?.totalTokens).isEqualTo(163531411L)
+        assertThat(dto.chatQuota?.updatedAt).isEqualTo(1754092800000L)
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("GET")
@@ -200,7 +204,11 @@ class YunoSeekApiTest {
                     "id": "a1",
                     "title": "T",
                     "content": "C",
-                    "date": "2026-07-30"
+                    "date": "2026-07-30",
+                    "announcements": [
+                        {"id": "a1", "title": "T", "content": "C", "date": "2026-07-30"},
+                        {"id": "a0", "title": "Older", "content": "Old", "date": "2026-07-29"}
+                    ]
                 }
                 """.trimIndent()
             )
@@ -208,6 +216,8 @@ class YunoSeekApiTest {
 
         val dto = api.getAnnouncement()
         assertThat(dto.id).isEqualTo("a1")
+        assertThat(dto.announcements).hasSize(2)
+        assertThat(dto.announcements[1].id).isEqualTo("a0")
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("GET")

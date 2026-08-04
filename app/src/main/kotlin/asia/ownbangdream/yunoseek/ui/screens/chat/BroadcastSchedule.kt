@@ -13,7 +13,8 @@ private const val weekMs = 7 * 24 * 60 * 60 * 1000L
 
 data class BroadcastState(
     val live: Boolean,
-    val remainingMs: Long
+    val remainingMs: Long,
+    val targetAtMs: Long = 0L
 )
 
 /**
@@ -28,13 +29,14 @@ fun broadcastStateAt(epochMs: Long): BroadcastState {
     val currentEnd = currentTarget + broadcastDurationMs
 
     if (epochMs >= currentTarget && epochMs < currentEnd) {
-        return BroadcastState(live = true, remainingMs = 0L)
+        return BroadcastState(live = true, remainingMs = 0L, targetAtMs = currentTarget)
     }
 
     val target = if (epochMs < currentTarget) currentTarget else currentTarget + weekMs
     return BroadcastState(
         live = false,
-        remainingMs = (target - epochMs).coerceAtLeast(0L)
+        remainingMs = (target - epochMs).coerceAtLeast(0L),
+        targetAtMs = target
     )
 }
 

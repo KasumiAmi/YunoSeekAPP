@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +93,15 @@ private fun RenderBlock(block: MdBlock, style: MarkdownStyle) {
 
 @Composable
 private fun RenderParagraph(block: MdBlock.Paragraph, style: MarkdownStyle) {
+    if (containsMath(block.inlines)) {
+        InlineMathWebView(
+            inlines = block.inlines,
+            style = style,
+            modifier = Modifier.fillMaxWidth()
+        )
+        return
+    }
+
     val annotated = inlineToAnnotatedString(block.inlines, style)
     val uriHandler = LocalUriHandler.current
     ClickableText(
@@ -118,14 +126,23 @@ private fun RenderHeading(block: MdBlock.Heading, style: MarkdownStyle) {
         3 -> style.h3Size
         else -> style.h4Size
     }
-    Text(
-        text = inlineToAnnotatedString(block.inlines, style),
-        style = TextStyle(
-            fontSize = headingSize,
-            fontWeight = FontWeight.Bold,
-            color = style.textColor
+    if (containsMath(block.inlines)) {
+        InlineMathWebView(
+            inlines = block.inlines,
+            style = style.copy(fontSize = headingSize),
+            modifier = Modifier.fillMaxWidth(),
+            bold = true
         )
-    )
+    } else {
+        Text(
+            text = inlineToAnnotatedString(block.inlines, style),
+            style = TextStyle(
+                fontSize = headingSize,
+                fontWeight = FontWeight.Bold,
+                color = style.textColor
+            )
+        )
+    }
 }
 
 @Composable
@@ -138,14 +155,23 @@ private fun RenderBulletList(block: MdBlock.BulletList, style: MarkdownStyle) {
                         text = "•  ",
                         style = TextStyle(color = style.textColor, fontSize = style.fontSize)
                     )
-                    Text(
-                        text = inlineToAnnotatedString(item, style),
-                        style = TextStyle(
-                            color = style.textColor,
-                            fontSize = style.fontSize,
-                            lineHeight = style.lineHeight
+                    if (containsMath(item)) {
+                        InlineMathWebView(
+                            inlines = item,
+                            style = style,
+                            modifier = Modifier.weight(1f)
                         )
-                    )
+                    } else {
+                        Text(
+                            text = inlineToAnnotatedString(item, style),
+                            style = TextStyle(
+                                color = style.textColor,
+                                fontSize = style.fontSize,
+                                lineHeight = style.lineHeight
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -162,14 +188,23 @@ private fun RenderOrderedList(block: MdBlock.OrderedList, style: MarkdownStyle) 
                         text = "${block.start + index}.  ",
                         style = TextStyle(color = style.textColor, fontSize = style.fontSize)
                     )
-                    Text(
-                        text = inlineToAnnotatedString(item, style),
-                        style = TextStyle(
-                            color = style.textColor,
-                            fontSize = style.fontSize,
-                            lineHeight = style.lineHeight
+                    if (containsMath(item)) {
+                        InlineMathWebView(
+                            inlines = item,
+                            style = style,
+                            modifier = Modifier.weight(1f)
                         )
-                    )
+                    } else {
+                        Text(
+                            text = inlineToAnnotatedString(item, style),
+                            style = TextStyle(
+                                color = style.textColor,
+                                fontSize = style.fontSize,
+                                lineHeight = style.lineHeight
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -217,7 +252,7 @@ private fun RenderTable(block: MdBlock.Table, style: MarkdownStyle) {
         ) {
             block.headers.forEachIndexed { index, header ->
                 key(index) {
-                    TableCell(inlineToAnnotatedString(header, style), style, bold = true)
+                    TableCell(header, style, bold = true)
                 }
             }
         }
@@ -226,7 +261,7 @@ private fun RenderTable(block: MdBlock.Table, style: MarkdownStyle) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     row.forEachIndexed { cellIndex, cell ->
                         key(cellIndex) {
-                            TableCell(inlineToAnnotatedString(cell, style), style, bold = false)
+                            TableCell(cell, style, bold = false)
                         }
                     }
                 }
@@ -237,20 +272,30 @@ private fun RenderTable(block: MdBlock.Table, style: MarkdownStyle) {
 
 @Composable
 private fun RowScope.TableCell(
-    text: AnnotatedString,
+    inlines: List<MdInline>,
     style: MarkdownStyle,
     bold: Boolean
 ) {
-    Text(
-        text = text,
-        style = TextStyle(
-            fontSize = style.fontSize,
-            color = style.textColor,
-            fontWeight = if (bold) FontWeight.Bold else null
-        ),
-        modifier = Modifier
+    val modifier = Modifier
             .weight(1f)
             .border(0.5.dp, style.tableBorderColor)
             .padding(6.dp)
-    )
+    if (containsMath(inlines)) {
+        InlineMathWebView(
+            inlines = inlines,
+            style = style,
+            modifier = modifier,
+            bold = bold
+        )
+    } else {
+        Text(
+            text = inlineToAnnotatedString(inlines, style),
+            style = TextStyle(
+                fontSize = style.fontSize,
+                color = style.textColor,
+                fontWeight = if (bold) FontWeight.Bold else null
+            ),
+            modifier = modifier
+        )
+    }
 }

@@ -21,6 +21,7 @@ class I18nTest {
     @Test
     fun `translates key in zh-CN`() {
         assertThat(I18n.t("appName")).isEqualTo("YunoSeek")
+        assertThat(I18n.t("handoffLocalUsage")).isEqualTo("当前token用量（单账户统计数据）")
         assertThat(I18n.t("confirm")).isEqualTo("确定")
         assertThat(I18n.t("cancel")).isEqualTo("取消")
     }
@@ -58,6 +59,16 @@ class I18nTest {
         // 使用带参数的 key（如 chatTokenCount: "Token: {count}"）
         val result = I18n.t("chatTokenCount", mapOf("count" to "1234"))
         assertThat(result).contains("1234")
+    }
+
+    @Test
+    fun `ip attribution privacy explanation exists in every locale`() {
+        Locale.values().forEach { locale ->
+            val explanation = I18n.t("ipInfoPrivacy", locale = locale)
+            assertThat(explanation)
+                .isNotBlank()
+                .isNotEqualTo("ipInfoPrivacy")
+        }
     }
 
     @Test

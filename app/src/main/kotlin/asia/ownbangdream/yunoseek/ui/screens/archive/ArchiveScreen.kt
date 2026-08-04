@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,31 +24,45 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.i18n.t
-import asia.ownbangdream.yunoseek.ui.components.TopBarWithBack
+import asia.ownbangdream.yunoseek.ui.components.OverlayScaffold
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArchiveScreen(
     navController: NavHostController,
     vm: ArchiveViewModel = hiltViewModel()
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    Scaffold(
-        topBar = { TopBarWithBack(title = t("archive"), onBack = { navController.popBackStack() }) }
+    OverlayScaffold(
+        title = t("archive"),
+        onBack = { navController.popBackStack() }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = padding.calculateBottomPadding())
+        ) {
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = { vm.search(it) },
                 placeholder = { Text(t("search")) },
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 16.dp,
+                        top = padding.calculateTopPadding() + 16.dp,
+                        end = 16.dp,
+                        bottom = 16.dp
+                    ),
                 singleLine = true
             )
             if (state.conversations.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         "—",
                         style = MaterialTheme.typography.bodyLarge,
@@ -59,8 +71,11 @@ fun ArchiveScreen(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(state.conversations, key = { it.id }) { conv ->

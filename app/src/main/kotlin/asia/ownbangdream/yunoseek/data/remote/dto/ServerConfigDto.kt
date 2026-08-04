@@ -152,7 +152,10 @@ data class Episode(
     @SerialName("titleJa") val titleJa: String? = null,
     @SerialName("airDate") val airDate: String? = null,
     @SerialName("status") val status: String? = null,
-    @SerialName("staff") val staff: JsonElement? = null
+    @SerialName("staff") val staff: JsonElement? = null,
+    @SerialName("synopsisZh") val synopsisZh: String? = null,
+    @SerialName("synopsisJa") val synopsisJa: String? = null,
+    @SerialName("imageUrls") val imageUrls: List<String> = emptyList()
 )
 
 /**

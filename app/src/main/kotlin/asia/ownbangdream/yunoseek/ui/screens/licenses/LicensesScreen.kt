@@ -3,9 +3,9 @@ package asia.ownbangdream.yunoseek.ui.screens.licenses
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.i18n.t
-import asia.ownbangdream.yunoseek.ui.components.TopBarWithBack
+import asia.ownbangdream.yunoseek.ui.components.OverlayScaffold
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.util.withContext
@@ -27,20 +27,24 @@ import com.mikepenz.aboutlibraries.util.withContext
  */
 @Composable
 fun LicensesScreen(navController: NavHostController) {
-    Scaffold(
-        topBar = {
-            TopBarWithBack(title = t("openSourceLicenses"), onBack = { navController.popBackStack() })
-        }
+    OverlayScaffold(
+        title = t("openSourceLicenses"),
+        onBack = { navController.popBackStack() }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(bottom = padding.calculateBottomPadding())
         ) {
             Text(
                 text = t("licensesIntro"),
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                modifier = Modifier.padding(
+                    start = 16.dp,
+                    top = padding.calculateTopPadding() + 12.dp,
+                    end = 16.dp,
+                    bottom = 12.dp
+                )
             )
             val context = LocalContext.current
             val libraries = remember {
@@ -48,7 +52,9 @@ fun LicensesScreen(navController: NavHostController) {
             }
             LibrariesContainer(
                 libraries = libraries,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
             )
         }
     }

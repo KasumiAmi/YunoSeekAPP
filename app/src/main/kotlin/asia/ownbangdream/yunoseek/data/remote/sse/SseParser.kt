@@ -2,6 +2,7 @@
 package asia.ownbangdream.yunoseek.data.remote.sse
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -85,7 +86,7 @@ class SseParser {
         pendingEvent = null
 
         when (eventType) {
-            "search_results" -> {
+            "search_results", "yuno-search" -> {
                 out.add(SseEvent.SearchResults(data))
             }
             else -> {
@@ -105,6 +106,9 @@ class SseParser {
             // 非 JSON，忽略
             return
         }
+
+        parseUsage(parsed)?.let { out.add(SseEvent.Usage(it)) }
+
         val choices = parsed["choices"]?.jsonArray ?: return
         if (choices.isEmpty()) return
         val firstChoice = choices[0].jsonObject
@@ -123,6 +127,54 @@ class SseParser {
             processContent(content, out)
         }
     }
+
+    private fun parseUsage(parsed: JsonObject): Long? {
+        val usage = listOf("usage", "usageMetadata")
+            .asSequence()
+            .mapNotNull { key ->
+                parsed[key]?.let { element ->
+                    runCatching { element.jsonObject }.getOrNull()
+                }
+            }
+            .firstOrNull()
+            ?: return null
+
+        val total = firstLong(
+            usage,
+            "total_tokens",
+            "totalTokens",
+            "totalTokenCount",
+            "total_token_count"
+        )
+        if (total != null) return total
+
+        val input = firstLong(
+            usage,
+            "prompt_tokens",
+            "promptTokens",
+            "input_tokens",
+            "inputTokens",
+            "promptTokenCount"
+        )
+        val output = firstLong(
+            usage,
+            "completion_tokens",
+            "completionTokens",
+            "output_tokens",
+            "outputTokens",
+            "candidatesTokenCount"
+        )
+        if (input == null && output == null) return null
+        return (input ?: 0L) + (output ?: 0L)
+    }
+
+    private fun firstLong(obj: JsonObject, vararg keys: String): Long? =
+        keys.asSequence()
+            .mapNotNull { key -> obj[key].asLongOrNull() }
+            .firstOrNull()
+
+    private fun JsonElement?.asLongOrNull(): Long? =
+        runCatching { this?.jsonPrimitive?.content?.toLongOrNull() }.getOrNull()
 
     /**
      * 处理 content 字段，跟踪 `<think>` / `</think>` 跨 chunk 标签。

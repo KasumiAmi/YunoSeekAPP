@@ -11,6 +11,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffCreateResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffDeletionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
@@ -20,7 +21,17 @@ import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import okio.Buffer
+import okio.BufferedSource
+import okio.Source
+import okio.Timeout
+import okio.buffer
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -195,6 +206,42 @@ class ChatRepositoryTest {
     }
 
     @Test
+    fun `chatStream emits the first event before the response completes`(): Unit = runTest {
+        val allowSecondChunk = CountDownLatch(1)
+        val firstEvent = CountDownLatch(1)
+        val received = mutableListOf<SseEvent>()
+        val firstChunk = "data: {\"choices\":[{\"delta\":{\"content\":\"first\"}}]}\n\n".encodeToByteArray()
+        val secondChunk = "data: [DONE]\n\n".encodeToByteArray()
+        api.chatStreamBody = streamingResponseBody(
+            firstChunk = firstChunk,
+            secondChunk = secondChunk,
+            allowSecondChunk = allowSecondChunk
+        )
+
+        val job = launch(Dispatchers.Default) {
+            repo.chatStream(
+                ChatRequestDto(
+                    model = "gpt-4",
+                    messages = listOf(ChatMessageDto(role = "user", content = "Hi"))
+                )
+            ).collect { event ->
+                received += event
+                firstEvent.countDown()
+            }
+        }
+
+        try {
+            assertThat(firstEvent.await(1, TimeUnit.SECONDS)).isTrue()
+            assertThat(received.first()).isEqualTo(SseEvent.Delta("first"))
+        } finally {
+            allowSecondChunk.countDown()
+            job.join()
+        }
+
+        assertThat(received).containsExactly(SseEvent.Delta("first"), SseEvent.Done)
+    }
+
+    @Test
     fun `chatStream emits ReasoningDelta for think content`(): Unit = runTest {
         api.chatStreamBody = """
             data: {"choices":[{"delta":{"content":"<think>reasoning"}}]}
@@ -258,6 +305,83 @@ class ChatRepositoryTest {
     }
 
     @Test
+    fun `pullHandoff imports a Web preview attachment`() : Unit = runTest {
+        api.handoffPayload = HandoffPayloadDto(
+            conversations = listOf(
+                asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto(
+                    id = "web-conv",
+                    updatedAt = 2000L,
+                    messages = listOf(
+                        asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto(
+                            id = "web-msg",
+                            role = "user",
+                            content = "image",
+                            attachments = listOf(
+                                asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto(
+                                    type = "image/png",
+                                    name = "image.png",
+                                    url = "data:image/png;base64,AAAA",
+                                    size = 4L
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        repo.pullHandoff("tok-web")
+
+        val message = database.messageDao().getByConversation("web-conv").single()
+        assertThat(message.role).isEqualTo(MessageRole.USER)
+        assertThat(database.attachmentDao().getByMessage(message.id).single().fileName)
+            .isEqualTo("image.png")
+    }
+
+    @Test
+    fun `deleting a conversation persists a handoff tombstone`() : Unit = runTest {
+        val id = repo.createConversation("yuno")
+        repo.deleteConversation(id)
+
+        assertThat(database.conversationDao().getById(id)).isNull()
+        assertThat(settings.settingsFlow.first().handoffDeletedConversations).containsKey(id)
+    }
+
+    @Test
+    fun `pullHandoff applies a remote deletion tombstone`() : Unit = runTest {
+        val id = repo.createConversation("yuno")
+        api.handoffPayload = HandoffPayloadDto(
+            deletedConversations = listOf(HandoffDeletionDto(id = id, deletedAt = Long.MAX_VALUE))
+        )
+
+        repo.pullHandoff("tok-delete")
+
+        assertThat(database.conversationDao().getById(id)).isNull()
+    }
+
+    @Test
+    fun `syncHandoff sends local snapshot and applies merged response`(): Unit = runTest {
+        val localId = repo.createConversation("yuno")
+        repo.createMessage(localId, MessageRole.USER, "Local")
+        api.handoffPayload = HandoffPayloadDto(
+            conversations = listOf(
+                HandoffPayloadDtoFixtures.conversationDto(
+                    id = "remote-1",
+                    msgId = "remote-m1",
+                    attId = "remote-a1"
+                )
+            )
+        )
+
+        repo.syncHandoff("tok-sync")
+
+        val request = api.pullHandoffCalls.last()
+        assertThat(request.token).isEqualTo("tok-sync")
+        assertThat(request.snapshot?.conversations?.map { it.id }).contains(localId)
+        assertThat(database.conversationDao().getById("remote-1")).isNotNull
+    }
+
+    @Test
     fun `setHandoffToken persists token via settings`(): Unit = runTest {
         repo.setHandoffToken("new-token")
         val settings = settings.settingsFlow.first()
@@ -266,6 +390,42 @@ class ChatRepositoryTest {
 }
 
 /** 测试用 Fake YunoSeekApi。 */
+private fun streamingResponseBody(
+    firstChunk: ByteArray,
+    secondChunk: ByteArray,
+    allowSecondChunk: CountDownLatch
+): ResponseBody {
+    val source = object : Source {
+        private var reads = 0
+
+        override fun read(sink: Buffer, byteCount: Long): Long {
+            return when (reads++) {
+                0 -> {
+                    sink.write(firstChunk)
+                    firstChunk.size.toLong()
+                }
+                1 -> {
+                    check(allowSecondChunk.await(2, TimeUnit.SECONDS))
+                    sink.write(secondChunk)
+                    secondChunk.size.toLong()
+                }
+                else -> -1L
+            }
+        }
+
+        override fun timeout(): Timeout = Timeout.NONE
+
+        override fun close() = Unit
+    }.buffer()
+
+    return object : ResponseBody() {
+        override fun contentType() = null
+        override fun contentLength() = -1L
+        override fun source(): BufferedSource = source
+        override fun close() = source.close()
+    }
+}
+
 private class FakeApi : YunoSeekApi {
     var chatStreamBody: ResponseBody = "".toResponseBody(null)
     var handoffPayload: HandoffPayloadDto = HandoffPayloadDto()

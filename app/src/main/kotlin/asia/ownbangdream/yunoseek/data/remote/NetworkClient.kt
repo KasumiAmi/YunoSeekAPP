@@ -1,8 +1,13 @@
 // app/src/main/kotlin/asia/ownbangdream/yunoseek/data/remote/NetworkClient.kt
 package asia.ownbangdream.yunoseek.data.remote
 
+import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
+import okhttp3.Interceptor
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -28,6 +33,33 @@ object NetworkClient {
         HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
         }
+
+    private class AuthSessionInterceptor(
+        private val repository: AuthSessionRepository
+    ) : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+            val token = runBlocking(Dispatchers.IO) {
+                repository.session.first()?.accessToken?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            val request = if (token == null) {
+                chain.request()
+            } else {
+                chain.request().newBuilder()
+                    .header("Authorization", "Bearer $token")
+                    .build()
+            }
+            return chain.proceed(request)
+        }
+    }
+
+    private fun authenticatedClient(
+        client: OkHttpClient,
+        repository: AuthSessionRepository?
+    ): OkHttpClient = repository?.let {
+        client.newBuilder()
+            .addInterceptor(AuthSessionInterceptor(it))
+            .build()
+    } ?: client
 
     /**
      * 创建 SSE 长连接 OkHttpClient（connect 10s / read 30s / write 15s）。
@@ -58,14 +90,30 @@ object NetworkClient {
      */
     fun createApiClient(
         baseUrl: String,
-        client: OkHttpClient = createSseClient()
+        client: OkHttpClient = createSseClient(),
+        authSessionRepository: AuthSessionRepository? = null
     ): YunoSeekApi {
         val contentType = "application/json".toMediaType()
         return Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(client)
+            .client(authenticatedClient(client, authSessionRepository))
             .addConverterFactory(json.asConverterFactory(contentType))
             .build()
             .create(YunoSeekApi::class.java)
+    }
+
+    fun <T> createJsonApiClient(
+        baseUrl: String,
+        service: Class<T>,
+        client: OkHttpClient = createShortTimeoutClient(),
+        authSessionRepository: AuthSessionRepository? = null
+    ): T {
+        val contentType = "application/json".toMediaType()
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(authenticatedClient(client, authSessionRepository))
+            .addConverterFactory(json.asConverterFactory(contentType))
+            .build()
+            .create(service)
     }
 }

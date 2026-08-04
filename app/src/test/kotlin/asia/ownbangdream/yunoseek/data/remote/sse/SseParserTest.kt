@@ -144,7 +144,7 @@ class SseParserTest {
     @Test
     fun `handles yuno-search event type`() {
         val chunk = buildString {
-            append("event: search_results")
+            append("event: yuno-search")
             append("\n")
             append("data: {\"results\":[{\"title\":\"r1\"}]}")
             append("\n\n")
@@ -220,5 +220,40 @@ class SseParserTest {
         val events2 = parser.parse("\n\n")
         assertThat(events2).hasSize(1)
         assertThat((events2[0] as SseEvent.Delta).content).isEqualTo("X")
+    }
+
+    @Test
+    fun usageFrameIsParsedWithoutChoices() {
+        val events = parser.parse("data: {\"usage\":{\"total_tokens\":37}}\n\n")
+
+        assertThat(events).containsExactly(SseEvent.Usage(totalTokens = 37))
+    }
+
+    @Test
+    fun usageMetadataSupportsCamelCaseTotal() {
+        val events = parser.parse("data: {\"usageMetadata\":{\"totalTokens\":41}}\n\n")
+
+        assertThat(events).containsExactly(SseEvent.Usage(totalTokens = 41))
+    }
+
+    @Test
+    fun usageMetadataAddsInputAndOutputTokensWhenTotalIsAbsent() {
+        val events = parser.parse(
+            "data: {\"usage\":{\"input_tokens\":11,\"output_tokens\":13}}\n\n"
+        )
+
+        assertThat(events).containsExactly(SseEvent.Usage(totalTokens = 24))
+    }
+
+    @Test
+    fun usageAndDeltaFromTheSameFrameAreBothEmitted() {
+        val events = parser.parse(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}],\"usage\":{\"total_tokens\":19}}\n\n"
+        )
+
+        assertThat(events).containsExactly(
+            SseEvent.Usage(totalTokens = 19),
+            SseEvent.Delta("hi")
+        )
     }
 }

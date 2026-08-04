@@ -3,6 +3,8 @@ package asia.ownbangdream.yunoseek.data.repository
 
 import androidx.room.withTransaction
 import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
+import asia.ownbangdream.yunoseek.data.remote.api.AuthApi
+import asia.ownbangdream.yunoseek.data.remote.dto.AuthSnapshotRequestDto
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.handoff.HandoffConverter
 import asia.ownbangdream.yunoseek.data.handoff.HandoffPayload
@@ -17,6 +19,7 @@ import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffDeletionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageVersionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
@@ -32,6 +35,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 
 /**
@@ -58,6 +67,7 @@ class ChatRepository(
     private val conversationDao get() = database.conversationDao()
     private val messageDao get() = database.messageDao()
     private val attachmentDao get() = database.attachmentDao()
+    private val handoffMutex = Mutex()
 
     // ===== Conversation 操作 =====
 
@@ -102,6 +112,7 @@ class ChatRepository(
     }
 
     suspend fun deleteConversation(id: String) {
+        settings.markHandoffConversationDeleted(id)
         conversationDao.deleteById(id)
     }
 
@@ -265,6 +276,7 @@ class ChatRepository(
             val selectedIndex = messages.indexOfFirst { it.id == messageId }
             if (selectedIndex >= 0) {
                 messages.drop(selectedIndex).forEach { messageDao.delete(it) }
+                conversationDao.touchUpdatedAt(conversationId, Instant.now())
             }
         }
     }
@@ -294,11 +306,11 @@ class ChatRepository(
         val response = api.chatStream(request)
         val parser = SseParser()
         try {
-            // 按块读取，每块累积后交给 parser
+            // 按行读取；SSE 的空行会完成一个事件，必须在响应结束前发射 delta。
             val source = response.source()
-            while (!source.exhausted()) {
-                val chunk = source.readUtf8()
-                val events = parser.parse(chunk)
+            while (true) {
+                val line = source.readUtf8Line() ?: break
+                val events = parser.parse("$line\n")
                 for (event in events) {
                     emit(event)
                 }
@@ -334,9 +346,55 @@ class ChatRepository(
     /**
      * 推送引继码：收集所有会话+消息+附件 → HandoffConverter → API。
      */
-    suspend fun pushHandoff(token: String) {
-        val convList = conversationDao.search("%%").first()
+    suspend fun pushHandoff(token: String) = handoffMutex.withLock {
+        api.pushHandoff(
+            HandoffPushRequestDto(
+                token = token,
+                snapshot = buildHandoffSnapshot()
+            )
+        )
+    }
 
+    /**
+     * Bidirectional foreground sync: send the local snapshot through the
+     * server's merge-capable pull endpoint, then apply the merged response.
+     */
+    suspend fun syncHandoff(token: String) = handoffMutex.withLock {
+        val merged = api.pullHandoff(
+            HandoffPullRequestDto(
+                token = token,
+                snapshot = buildHandoffSnapshot()
+            )
+        )
+        applyHandoffPayload(merged)
+    }
+
+    /**
+     * Synchronize the local Room snapshot with the authenticated account.
+     * Account sync deliberately reuses the handoff conversion and merge
+     * application path so a failed request never clears local conversations.
+     */
+    suspend fun syncAccountSnapshot(authApi: AuthApi) = handoffMutex.withLock {
+        val snapshotJson = HANDOFF_JSON.encodeToJsonElement(buildHandoffSnapshot()).jsonObject
+        val mergedJson = authApi.syncAccountSnapshot(AuthSnapshotRequestDto(snapshotJson)).snapshot
+            ?: return@withLock
+        val merged = runCatching {
+            HANDOFF_JSON.decodeFromJsonElement<HandoffPayloadDto>(mergedJson)
+        }.getOrNull() ?: return@withLock
+        applyHandoffPayload(merged)
+    }
+
+    /**
+     * 拉取引继码：API → DTO → HandoffConverter → 插入数据库。
+     */
+    suspend fun pullHandoff(token: String) = handoffMutex.withLock {
+        val dto = api.pullHandoff(HandoffPullRequestDto(token = token))
+        applyHandoffPayload(dto)
+    }
+
+    private suspend fun buildHandoffSnapshot(): HandoffPayloadDto {
+        val convList = conversationDao.search("%%").first()
+        val currentSettings = settings.settingsFlow.first()
         val messagesMap = mutableMapOf<String, List<MessageEntity>>()
         val attachmentsMap = mutableMapOf<String, List<AttachmentEntity>>()
         val versionsMap = mutableMapOf<String, List<MessageVersionEntity>>()
@@ -349,42 +407,67 @@ class ChatRepository(
             }
         }
 
-        val payload = HandoffConverter.toPayload(
-            conversations = convList,
-            messages = messagesMap,
-            attachments = attachmentsMap,
-            versions = versionsMap
+        return payloadToDto(
+            HandoffConverter.toPayload(
+                conversations = convList,
+                messages = messagesMap,
+                attachments = attachmentsMap,
+                versions = versionsMap
+            ),
+            deletedConversations = currentSettings.handoffDeletedConversations
+                .map { (id, deletedAt) -> HandoffDeletionDto(id = id, deletedAt = deletedAt) }
         )
-        val dto = payloadToDto(payload)
-        api.pushHandoff(HandoffPushRequestDto(token = token, snapshot = dto))
     }
 
-    /**
-     * 拉取引继码：API → DTO → HandoffConverter → 插入数据库。
-     */
-    suspend fun pullHandoff(token: String) {
-        val dto = api.pullHandoff(HandoffPullRequestDto(token = token))
+    private suspend fun applyHandoffPayload(dto: HandoffPayloadDto) {
         val payload = dtoToPayload(dto)
         val (conversations, messages, attachments, versions) = HandoffConverter.toEntities(payload)
+        val deletions = dto.deletedConversations
+            .filter { it.id.isNotBlank() && it.deletedAt > 0L }
+            .associate { it.id to it.deletedAt }
 
+        database.withTransaction {
+            for ((id, deletedAt) in deletions) {
+                val local = conversationDao.getById(id)
+                if (local != null && deletedAt >= local.updatedAt.toEpochMilli()) {
+                    conversationDao.deleteById(id)
+                }
+            }
+
+            for (conv in conversations) {
+                val deletedAt = deletions[conv.id]
+                if (deletedAt != null && deletedAt >= conv.updatedAt.toEpochMilli()) continue
+
+                // A merged snapshot is authoritative for this conversation. Replacing
+                // the subtree prevents stale messages, versions, or attachments from
+                // surviving after a message edit/delete on another device.
+                conversationDao.deleteById(conv.id)
+                conversationDao.upsert(conv)
+                messages.filter { it.conversationId == conv.id }.forEach { messageDao.upsert(it) }
+                val messageIds = messages.asSequence().filter { it.conversationId == conv.id }.map { it.id }.toSet()
+                versions.filter { it.messageId in messageIds }.forEach { messageDao.upsertVersion(it) }
+                attachments.filter { it.messageId in messageIds }.forEach { attachmentDao.insert(it) }
+            }
+        }
+
+        // A newer recreation clears the local tombstone; an older/equal remote
+        // conversation remains deleted and its tombstone is retained.
         for (conv in conversations) {
-            conversationDao.upsert(conv)
-        }
-        for (msg in messages) {
-            messageDao.upsert(msg)
-        }
-        for (version in versions) {
-            messageDao.upsertVersion(version)
-        }
-        for (att in attachments) {
-            attachmentDao.insert(att)
+            val deletedAt = deletions[conv.id]
+            if (deletedAt == null || conv.updatedAt.toEpochMilli() > deletedAt) {
+                settings.clearHandoffConversationDeleted(conv.id)
+            }
         }
     }
 
     // ===== 内部转换：HandoffPayload <-> HandoffPayloadDto =====
 
-    private fun payloadToDto(payload: HandoffPayload): HandoffPayloadDto {
+    private fun payloadToDto(
+        payload: HandoffPayload,
+        deletedConversations: List<HandoffDeletionDto> = emptyList()
+    ): HandoffPayloadDto {
         return HandoffPayloadDto(
+            deletedConversations = deletedConversations,
             conversations = payload.conversations.map { c ->
                 HandoffConversationDto(
                     id = c.id,
@@ -418,11 +501,21 @@ class ChatRepository(
                             attachments = m.attachments.map { a ->
                                 HandoffAttachmentDto(
                                     id = a.id,
-                                    type = a.type,
-                                    base64String = a.base64String,
+                                    type = a.mimeType.ifBlank { a.type },
+                                    // Image previews travel in url so the same
+                                    // base64 payload is not duplicated in the
+                                    // 5 MB handoff request body.
+                                    base64String = if (a.mimeType.startsWith("image/", ignoreCase = true)) {
+                                        ""
+                                    } else {
+                                        a.base64String
+                                    },
                                     fileName = a.fileName,
                                     mimeType = a.mimeType,
-                                    sizeBytes = a.sizeBytes
+                                    sizeBytes = a.sizeBytes,
+                                    name = a.fileName,
+                                    url = attachmentPreviewUrl(a),
+                                    size = a.sizeBytes
                                 )
                             }
                         )
@@ -471,7 +564,10 @@ class ChatRepository(
                                     base64String = a.base64String,
                                     fileName = a.fileName,
                                     mimeType = a.mimeType,
-                                    sizeBytes = a.sizeBytes
+                                    sizeBytes = a.sizeBytes,
+                                    name = a.name,
+                                    url = a.url,
+                                    size = a.size
                                 )
                             }
                         )
@@ -479,5 +575,24 @@ class ChatRepository(
                 )
             }
         )
+    }
+
+    private fun attachmentPreviewUrl(
+        attachment: asia.ownbangdream.yunoseek.data.handoff.HandoffAttachment
+    ): String? {
+        val mime = attachment.mimeType.trim()
+        val base64 = attachment.base64String.trim()
+        return if (mime.startsWith("image/", ignoreCase = true) && base64.isNotBlank()) {
+            "data:$mime;base64,$base64"
+        } else {
+            attachment.url
+        }
+    }
+
+    private companion object {
+        val HANDOFF_JSON: Json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
     }
 }

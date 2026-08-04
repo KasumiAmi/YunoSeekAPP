@@ -17,6 +17,11 @@ sealed class SseEvent {
     data class ReasoningDelta(val content: String) : SseEvent()
 
     /**
+     * Provider usage for the completed request.
+     */
+    data class Usage(val totalTokens: Long) : SseEvent()
+
+    /**
      * yuno-search 事件。
      */
     data class SearchResults(val results: String) : SseEvent()

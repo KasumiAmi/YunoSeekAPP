@@ -34,7 +34,8 @@ object HandoffConverter {
             val convMessages = (messages[conv.id] ?: emptyList()).map { msg ->
                 HandoffMessage(
                     id = msg.id,
-                    role = msg.role.name,
+                    // The Web client stores the role in JSON-compatible lower case.
+                    role = msg.role.name.lowercase(),
                     content = msg.content,
                     reasoning = msg.reasoning,
                     createdAt = msg.createdAt.toEpochMilli(),
@@ -51,9 +52,9 @@ object HandoffConverter {
                         )
                     },
                     attachments = (attachments[msg.id] ?: emptyList()).map { att ->
-                        HandoffAttachment(
-                            id = att.id,
-                            type = att.type.name,
+                            HandoffAttachment(
+                                id = att.id,
+                            type = att.type.name.lowercase(),
                             base64String = att.base64String,
                             fileName = att.fileName,
                             mimeType = att.mimeType,
@@ -114,11 +115,12 @@ object HandoffConverter {
             )
 
             for (hm in hc.messages) {
+                val role = normalizeMessageRole(hm.role) ?: continue
                 messages.add(
                     MessageEntity(
                         id = hm.id,
                         conversationId = hc.id,
-                        role = MessageRole.valueOf(hm.role),
+                        role = role,
                         content = hm.content,
                         reasoning = hm.reasoning,
                         createdAt = Instant.ofEpochMilli(hm.createdAt),
@@ -142,16 +144,20 @@ object HandoffConverter {
                     )
                 }
 
-                for (ha in hm.attachments) {
+                for ((attachmentIndex, ha) in hm.attachments.withIndex()) {
+                    val base64 = attachmentBase64(ha)
+                    if (base64.isBlank()) continue
+                    val type = normalizeAttachmentType(ha.type, ha.mimeType) ?: continue
+                    val mimeType = normalizedMimeType(ha.mimeType, ha.type, type)
                     attachments.add(
                         AttachmentEntity(
-                            id = ha.id,
+                            id = ha.id.ifBlank { "${hm.id}-attachment-$attachmentIndex" },
                             messageId = hm.id,
-                            type = AttachmentType.valueOf(ha.type),
-                            base64String = ha.base64String,
-                            fileName = ha.fileName,
-                            mimeType = ha.mimeType,
-                            sizeBytes = ha.sizeBytes
+                            type = type,
+                            base64String = base64,
+                            fileName = ha.fileName ?: ha.name,
+                            mimeType = mimeType,
+                            sizeBytes = ha.sizeBytes.takeIf { it > 0L } ?: ha.size ?: 0L
                         )
                     )
                 }
@@ -168,4 +174,58 @@ object HandoffConverter {
 
     private fun versionId(messageId: String, versionIndex: Int): String =
         "$messageId-v$versionIndex"
+
+    private fun normalizeMessageRole(raw: String): MessageRole? = when (raw.trim().lowercase()) {
+        "user" -> MessageRole.USER
+        "assistant" -> MessageRole.ASSISTANT
+        "system" -> MessageRole.SYSTEM
+        else -> null
+    }
+
+    private fun normalizeAttachmentType(rawType: String, mimeType: String): AttachmentType? {
+        val raw = rawType.trim().lowercase()
+        val mime = mimeType.trim().lowercase()
+        return when {
+            raw == "image" || raw == "image/*" || raw.startsWith("image/") || mime.startsWith("image/") -> AttachmentType.IMAGE
+            raw == "file" || raw == "file/*" || raw.isBlank() || mime.isNotBlank() -> AttachmentType.FILE
+            else -> runCatching { AttachmentType.valueOf(raw.uppercase()) }.getOrNull()
+        }
+    }
+
+    private fun inferredMimeType(rawType: String, type: AttachmentType): String =
+        if (type == AttachmentType.IMAGE || rawType.trim().lowercase().startsWith("image/")) {
+            "image/*"
+        } else {
+            "application/octet-stream"
+        }
+
+    private fun normalizedMimeType(
+        rawMimeType: String,
+        rawType: String,
+        type: AttachmentType
+    ): String {
+        val mime = rawMimeType.trim()
+        val raw = rawType.trim()
+        return if (
+            raw.startsWith("image/", ignoreCase = true) &&
+            (mime.isBlank() || mime.equals("application/octet-stream", ignoreCase = true))
+        ) {
+            raw
+        } else {
+            mime.ifBlank { inferredMimeType(raw, type) }
+        }
+    }
+
+    private fun attachmentBase64(attachment: HandoffAttachment): String {
+        val direct = attachment.base64String.trim()
+        if (direct.isNotBlank()) return direct
+        val url = attachment.url?.trim().orEmpty()
+        val marker = ";base64,"
+        val markerIndex = url.indexOf(marker, ignoreCase = true)
+        return if (url.startsWith("data:", ignoreCase = true) && markerIndex >= 0) {
+            url.substring(markerIndex + marker.length).trim()
+        } else {
+            ""
+        }
+    }
 }

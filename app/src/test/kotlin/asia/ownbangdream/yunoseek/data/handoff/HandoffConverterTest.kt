@@ -162,4 +162,54 @@ class HandoffConverterTest {
 
         assertThat(outConvs[0].archivedAt).isEqualTo(Instant.ofEpochMilli(9000L))
     }
+
+    @Test
+    fun `web-shaped payload with lowercase roles and preview image is importable`() {
+        val payload = HandoffPayload(
+            conversations = listOf(
+                HandoffConversation(
+                    id = "web-conversation",
+                    title = "Web",
+                    profileKey = "yuno",
+                    createdAt = 1000L,
+                    updatedAt = 2000L,
+                    pinned = false,
+                    archivedAt = null,
+                    lastMessagePreview = "hello",
+                    tokenCount = 3L,
+                    messages = listOf(
+                        HandoffMessage(
+                            id = "web-message",
+                            role = "user",
+                            content = "hello",
+                            reasoning = null,
+                            createdAt = 1500L,
+                            isStreaming = false,
+                            searchResults = null,
+                            attachments = listOf(
+                                HandoffAttachment(
+                                    id = "",
+                                    type = "image/png",
+                                    base64String = "",
+                                    fileName = null,
+                                    mimeType = "",
+                                    sizeBytes = 0L,
+                                    name = "preview.png",
+                                    url = "data:image/png;base64,AAAA",
+                                    size = 4L
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val entities = converter.toEntities(payload)
+
+        assertThat(entities.messages.single().role).isEqualTo(MessageRole.USER)
+        assertThat(entities.attachments.single().type).isEqualTo(AttachmentType.IMAGE)
+        assertThat(entities.attachments.single().base64String).isEqualTo("AAAA")
+        assertThat(entities.attachments.single().fileName).isEqualTo("preview.png")
+    }
 }

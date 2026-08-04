@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -28,12 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,7 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
+import asia.ownbangdream.yunoseek.data.auth.AuthSession
 import asia.ownbangdream.yunoseek.i18n.t
+import asia.ownbangdream.yunoseek.ui.components.AuthAvatar
 import asia.ownbangdream.yunoseek.ui.glass.blurGlass
 import coil.compose.AsyncImage
 import java.time.LocalDate
@@ -78,13 +79,13 @@ fun ConversationSidebar(
     onArchive: (String) -> Unit,
     onDelete: (String) -> Unit,
     brandColor: Color,
+    brandContentColor: Color = MaterialTheme.colorScheme.onSurface,
     profileAvatar: String?,
     profileName: String?,
+    authSession: AuthSession? = null,
     onSettings: () -> Unit,
-    onOpenArchive: () -> Unit = {},
-    onOpenWebVersion: () -> Unit = {},
-    tokenUsage: Long? = null,
-    tokenUsageError: Boolean = false,
+    onHandoff: () -> Unit = {},
+    onAuth: () -> Unit = {},
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop,
     backdropEnabled: Boolean = true,
     modifier: Modifier = Modifier
@@ -124,6 +125,7 @@ fun ConversationSidebar(
             .fillMaxHeight()
             .width(sidebarWidth)
             .then(glassModifier)
+            .windowInsetsPadding(chatSidebarWindowInsets())
     ) {
         // ── Header ───────────────────────────────────────────
         Row(
@@ -151,7 +153,7 @@ fun ConversationSidebar(
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = null,
-                    tint = brandColor,
+                    tint = brandContentColor,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(4.dp))
@@ -159,7 +161,7 @@ fun ConversationSidebar(
                     text = t("newChat"),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = brandColor
+                    color = brandContentColor
                 )
             }
         }
@@ -172,15 +174,6 @@ fun ConversationSidebar(
         )
 
         // ── Function bar ─────────────────────────────────────
-        FunctionBar(
-            brandColor = brandColor,
-            tokenUsage = tokenUsage,
-            tokenUsageError = tokenUsageError,
-            onOpenArchive = onOpenArchive,
-            onOpenWebVersion = onOpenWebVersion,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
-
         // ── Conversation list / empty state ──────────────────
         if (conversations.isEmpty()) {
             Box(
@@ -223,6 +216,7 @@ fun ConversationSidebar(
                                 conversation = item.conv,
                                 isSelected = item.conv.id == selectedConversationId,
                                 brandColor = brandColor,
+                                brandContentColor = brandContentColor,
                                 animDelayMs = (index * 40).coerceAtMost(320),
                                 onClick = { onSelect(item.conv.id) },
                                 onPin = { onPin(item.conv.id, !item.conv.pinned) },
@@ -235,12 +229,70 @@ fun ConversationSidebar(
             }
         }
 
+        // ── Account entry ────────────────────────────────────
+        SidebarAuthEntryRow(
+            brandColor = brandColor,
+            session = authSession,
+            onClick = onAuth,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        )
+
         // ── Bottom nav ───────────────────────────────────────
         BottomNav(
             avatarUrl = profileAvatar,
             name = profileName,
             onSettings = onSettings,
+            onHandoff = onHandoff,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        )
+    }
+}
+
+@Composable
+private fun SidebarAuthEntryRow(
+    brandColor: Color,
+    session: AuthSession?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val entry = sidebarAuthEntry(session)
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(brandColor.copy(alpha = 0.12f))
+            .border(1.dp, brandColor.copy(alpha = 0.24f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AuthAvatar(
+            url = session?.avatarUrl,
+            contentDescription = entry.title,
+            modifier = Modifier.size(32.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = entry.supporting,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -304,92 +356,11 @@ private fun SearchBar(
 }
 
 @Composable
-private fun FunctionBar(
-    brandColor: Color,
-    tokenUsage: Long?,
-    tokenUsageError: Boolean,
-    onOpenArchive: () -> Unit,
-    onOpenWebVersion: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDark = isSystemInDarkTheme()
-    val tokenBg = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Archive
-        Row(
-            modifier = Modifier.clickable(onClick = onOpenArchive),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.PhotoLibrary,
-                contentDescription = null,
-                tint = onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = t("archiveShort"),
-                fontSize = 13.sp,
-                color = onSurfaceVariant
-            )
-        }
-        // Web version
-        Row(
-            modifier = Modifier.clickable(onClick = onOpenWebVersion),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Public,
-                contentDescription = null,
-                tint = onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = t("webVersion"),
-                fontSize = 13.sp,
-                color = onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.weight(1f))
-        // Token display
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(tokenBg)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = null,
-                tint = brandColor,
-                modifier = Modifier.size(12.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = t(
-                    "chatTokenCount",
-                    mapOf("count" to tokenUsageDisplayText(tokenUsage, tokenUsageError))
-                ),
-                fontSize = 12.sp,
-                color = brandColor
-            )
-        }
-    }
-}
-
-@Composable
 private fun ConversationRow(
     conversation: ConversationEntity,
     isSelected: Boolean,
     brandColor: Color,
+    brandContentColor: Color,
     animDelayMs: Int,
     onClick: () -> Unit,
     onPin: () -> Unit,
@@ -433,7 +404,7 @@ private fun ConversationRow(
                     Icon(
                         imageVector = Icons.Filled.PushPin,
                         contentDescription = null,
-                        tint = brandColor,
+                        tint = brandContentColor,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(Modifier.width(6.dp))
@@ -441,7 +412,7 @@ private fun ConversationRow(
                 Text(
                     text = conversation.title,
                     fontSize = 15.sp,
-                    color = if (isSelected) brandColor else MaterialTheme.colorScheme.onSurface,
+                    color = if (isSelected) brandContentColor else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -473,10 +444,13 @@ private fun BottomNav(
     avatarUrl: String?,
     name: String?,
     onSettings: () -> Unit,
+    onHandoff: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onHandoff),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (avatarUrl != null) {

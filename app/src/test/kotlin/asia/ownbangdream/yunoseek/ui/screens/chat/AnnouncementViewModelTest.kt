@@ -42,11 +42,21 @@ class AnnouncementViewModelTest {
     }
 
     @Test
+    fun `does not refresh before the visible screen requests it`() = runTest(dispatcher) {
+        AnnouncementViewModel(repository, settingsRepository)
+
+        runCurrent()
+
+        verify(repository, org.mockito.kotlin.never()).getAnnouncement()
+    }
+
+    @Test
     fun `successful refresh exposes announcement and unread state`() = runTest(dispatcher) {
         val item = AnnouncementDto("a1", "Title", "Body", "2026-08-01")
         whenever(repository.getAnnouncement()).thenReturn(item)
         val vm = AnnouncementViewModel(repository, settingsRepository)
 
+        vm.refresh()
         runCurrent()
 
         assertThat(vm.state.value.announcement).isEqualTo(item)
@@ -66,6 +76,7 @@ class AnnouncementViewModelTest {
             )
         )
         val vm = AnnouncementViewModel(repository, settingsRepository)
+        vm.refresh()
 
         runCurrent()
 
@@ -78,6 +89,7 @@ class AnnouncementViewModelTest {
         val item = AnnouncementDto("a1", "Title", "Body", "2026-08-01")
         whenever(repository.getAnnouncement()).thenReturn(item)
         val vm = AnnouncementViewModel(repository, settingsRepository)
+        vm.refresh()
         runCurrent()
         whenever(repository.getAnnouncement()).thenThrow(IllegalStateException("offline"))
 
@@ -92,6 +104,7 @@ class AnnouncementViewModelTest {
         val item = AnnouncementDto("a1", "Title", "Body", "2026-08-01")
         whenever(repository.getAnnouncement()).thenReturn(item)
         val vm = AnnouncementViewModel(repository, settingsRepository)
+        vm.refresh()
         runCurrent()
 
         vm.openDetails()
@@ -106,6 +119,7 @@ class AnnouncementViewModelTest {
         val item = AnnouncementDto("a1", "Title", "Body", "2026-08-01")
         whenever(repository.getAnnouncement()).thenReturn(item)
         val vm = AnnouncementViewModel(repository, settingsRepository)
+        vm.refresh()
         runCurrent()
 
         vm.dismissBanner()

@@ -1,10 +1,20 @@
 // app/src/test/kotlin/asia/ownbangdream/yunoseek/ui/splash/SplashTimelineTest.kt
 package asia.ownbangdream.yunoseek.ui.splash
 
+import asia.ownbangdream.yunoseek.ui.screens.SPLASH_LOGO_CONTAINER_SIZE_DP
+import asia.ownbangdream.yunoseek.ui.screens.SPLASH_LOGO_CONTENT_INSET_DP
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class SplashTimelineTest {
+
+    @Test
+    fun `logo uses the enlarged transparent asset bounds`() {
+        assertThat(SPLASH_LOGO_CONTAINER_SIZE_DP).isEqualTo(112)
+        assertThat(SPLASH_LOGO_CONTENT_INSET_DP).isEqualTo(8)
+        assertThat(SPLASH_LOGO_CONTAINER_SIZE_DP - SPLASH_LOGO_CONTENT_INSET_DP * 2)
+            .isEqualTo(96)
+    }
 
     @Test
     fun `phase at 0 is LOGO`() {

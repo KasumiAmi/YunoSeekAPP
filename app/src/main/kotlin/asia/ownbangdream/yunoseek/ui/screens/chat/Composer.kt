@@ -218,6 +218,7 @@ fun Composer(
                             active = reasoningEnabled,
                             isDark = isDark,
                             brandColor = brandColor,
+                            brandContentColor = brandContrast,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onToggleReasoning()
@@ -230,6 +231,7 @@ fun Composer(
                             active = webSearchEnabled,
                             isDark = isDark,
                             brandColor = brandColor,
+                            brandContentColor = brandContrast,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onToggleWebSearch()
@@ -270,7 +272,7 @@ fun Composer(
                                     Icon(
                                         imageVector = Icons.Filled.Close,
                                         contentDescription = t("attach"),
-                                        tint = brandColor,
+                                        tint = brandContrast,
                                         modifier = Modifier.size(17.dp)
                                     )
                                 } else {
@@ -428,6 +430,7 @@ private fun TogglePill(
     active: Boolean,
     isDark: Boolean,
     brandColor: Color,
+    brandContentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -442,7 +445,7 @@ private fun TogglePill(
         else -> Color.Black.copy(alpha = 0.08f)
     }
     val contentColor = when {
-        active -> brandColor
+        active -> brandContentColor
         isDark -> Color(0xFFE8E8E8)
         else -> Color(0xFF1A1A1A)
     }

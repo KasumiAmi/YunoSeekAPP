@@ -251,6 +251,25 @@ class DtoSerializationTest {
         assertThat(dto.episodes).hasSize(1)
         assertThat(dto.episodes[0].titleZh).isNull()
         assertThat(dto.episodes[0].airDate).isNull()
+        assertThat(dto.episodes[0].synopsisZh).isNull()
+        assertThat(dto.episodes[0].synopsisJa).isNull()
+        assertThat(dto.episodes[0].imageUrls).isEmpty()
+    }
+
+    @Test
+    fun `AnimeScheduleDto deserializes synopsis and image urls`() {
+        val source = """
+        {"episodes": [{"number": 1, "synopsisZh": "Synopsis ZH", "synopsisJa": "Synopsis JA", "imageUrls": ["https://example.com/one.jpg", "https://example.com/two.jpg"]}]}
+        """.trimIndent()
+
+        val dto = json.decodeFromString<AnimeScheduleDto>(source)
+
+        assertThat(dto.episodes[0].synopsisZh).isEqualTo("Synopsis ZH")
+        assertThat(dto.episodes[0].synopsisJa).isEqualTo("Synopsis JA")
+        assertThat(dto.episodes[0].imageUrls).containsExactly(
+            "https://example.com/one.jpg",
+            "https://example.com/two.jpg"
+        )
     }
 
     @Test

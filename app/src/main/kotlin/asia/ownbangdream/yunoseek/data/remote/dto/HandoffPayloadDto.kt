@@ -20,7 +20,15 @@ data class HandoffCreateResponseDto(
  */
 @Serializable
 data class HandoffPayloadDto(
-    @SerialName("conversations") val conversations: List<HandoffConversationDto> = emptyList()
+    @SerialName("conversations") val conversations: List<HandoffConversationDto> = emptyList(),
+    @SerialName("deletedConversations") val deletedConversations: List<HandoffDeletionDto> = emptyList()
+)
+
+/** Deletion tombstone used to propagate conversation removals across devices. */
+@Serializable
+data class HandoffDeletionDto(
+    @SerialName("id") val id: String,
+    @SerialName("deletedAt") val deletedAt: Long
 )
 
 /**
@@ -45,26 +53,26 @@ data class HandoffPushRequestDto(
 @Serializable
 data class HandoffConversationDto(
     @SerialName("id") val id: String,
-    @SerialName("title") val title: String,
-    @SerialName("profileKey") val profileKey: String,
-    @SerialName("createdAt") val createdAt: Long,
-    @SerialName("updatedAt") val updatedAt: Long,
-    @SerialName("pinned") val pinned: Boolean,
-    @SerialName("archivedAt") val archivedAt: Long?,
-    @SerialName("lastMessagePreview") val lastMessagePreview: String?,
-    @SerialName("tokenCount") val tokenCount: Long,
+    @SerialName("title") val title: String = "New Conversation",
+    @SerialName("profileKey") val profileKey: String = "yuno",
+    @SerialName("createdAt") val createdAt: Long = 0L,
+    @SerialName("updatedAt") val updatedAt: Long = 0L,
+    @SerialName("pinned") val pinned: Boolean = false,
+    @SerialName("archivedAt") val archivedAt: Long? = null,
+    @SerialName("lastMessagePreview") val lastMessagePreview: String? = null,
+    @SerialName("tokenCount") val tokenCount: Long = 0L,
     @SerialName("messages") val messages: List<HandoffMessageDto> = emptyList()
 )
 
 @Serializable
 data class HandoffMessageDto(
     @SerialName("id") val id: String,
-    @SerialName("role") val role: String,
-    @SerialName("content") val content: String,
-    @SerialName("reasoning") val reasoning: String?,
-    @SerialName("createdAt") val createdAt: Long,
-    @SerialName("isStreaming") val isStreaming: Boolean,
-    @SerialName("searchResults") val searchResults: String?,
+    @SerialName("role") val role: String = "assistant",
+    @SerialName("content") val content: String = "",
+    @SerialName("reasoning") val reasoning: String? = null,
+    @SerialName("createdAt") val createdAt: Long = 0L,
+    @SerialName("isStreaming") val isStreaming: Boolean = false,
+    @SerialName("searchResults") val searchResults: String? = null,
     @SerialName("currentVersion") val currentVersion: Int = 0,
     @SerialName("versionCount") val versionCount: Int = 1,
     @SerialName("versions") val versions: List<HandoffMessageVersionDto> = emptyList(),
@@ -81,10 +89,15 @@ data class HandoffMessageVersionDto(
 
 @Serializable
 data class HandoffAttachmentDto(
-    @SerialName("id") val id: String,
-    @SerialName("type") val type: String,
-    @SerialName("base64String") val base64String: String,
-    @SerialName("fileName") val fileName: String?,
-    @SerialName("mimeType") val mimeType: String,
-    @SerialName("sizeBytes") val sizeBytes: Long
+    @SerialName("id") val id: String = "",
+    @SerialName("type") val type: String = "FILE",
+    @SerialName("base64String") val base64String: String = "",
+    @SerialName("fileName") val fileName: String? = null,
+    @SerialName("mimeType") val mimeType: String = "application/octet-stream",
+    @SerialName("sizeBytes") val sizeBytes: Long = 0L,
+    // Web handoff uses these lightweight preview fields. Native attachments
+    // continue to use base64String/fileName/mimeType/sizeBytes.
+    @SerialName("name") val name: String? = null,
+    @SerialName("url") val url: String? = null,
+    @SerialName("size") val size: Long? = null
 )

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +37,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +50,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,21 +82,22 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import asia.ownbangdream.yunoseek.data.attachment.AttachmentDraft
 import asia.ownbangdream.yunoseek.data.attachment.ImageAttachmentLoader
+import asia.ownbangdream.yunoseek.data.auth.AuthSession
 import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.i18n.I18n
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.components.AnnouncementBanner
 import asia.ownbangdream.yunoseek.ui.components.HamburgerIcon
-import asia.ownbangdream.yunoseek.ui.components.StreamBubble
-import asia.ownbangdream.yunoseek.ui.glass.LiquidGlassConfig
-import asia.ownbangdream.yunoseek.ui.glass.blurGlass
+import asia.ownbangdream.yunoseek.ui.glass.glassCapsule
 import asia.ownbangdream.yunoseek.ui.glass.isAgslEnabled
-import asia.ownbangdream.yunoseek.ui.glass.liquidGlass
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.profile.Profile
+import asia.ownbangdream.yunoseek.ui.profile.profileAccentContentColor
 import asia.ownbangdream.yunoseek.ui.profile.profileBio
 import asia.ownbangdream.yunoseek.ui.profile.profileDisplayName
+import asia.ownbangdream.yunoseek.ui.screens.handoff.HandoffSummaryDialog
+import asia.ownbangdream.yunoseek.ui.screens.handoff.HandoffViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.transition.CrossfadeTransition
@@ -116,24 +116,34 @@ import kotlin.math.roundToInt
 @Composable
 fun ChatScreen(
     navController: NavHostController,
-    viewModel: ChatViewModel = hiltViewModel()
+    viewModel: ChatViewModel = hiltViewModel(),
+    authSession: AuthSession? = null,
+    onAuthRequest: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val announcementViewModel: AnnouncementViewModel = hiltViewModel()
     val announcementState by announcementViewModel.state.collectAsStateWithLifecycle()
+    val handoffViewModel: HandoffViewModel = hiltViewModel()
+    val handoffState by handoffViewModel.state.collectAsStateWithLifecycle()
     val backdrop = rememberLayerBackdrop()
     val agslEnabledBase = isAgslEnabled(Build.VERSION.SDK_INT, uiState.liquidGlassEnabled)
     // TopBar 浮在 content 上方（overlay），content 延伸到 TopBar 下方，透明间隙能看到滚动内容
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp
     var drawerOpen by remember { mutableStateOf(false) }
+    var handoffSummaryVisible by remember { mutableStateOf(false) }
     val scrimInteractionSource = remember { MutableInteractionSource() }
     var profileModalVisible by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
     var pendingAttachments by remember { mutableStateOf(emptyList<AttachmentDraft>()) }
-    var streamNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val attachmentScope = rememberCoroutineScope()
+
+    LaunchedEffect(handoffSummaryVisible) {
+        if (handoffSummaryVisible) {
+            handoffViewModel.refreshIp()
+        }
+    }
 
     fun appendAttachment(draft: AttachmentDraft?) {
         if (draft == null) {
@@ -222,9 +232,7 @@ fun ChatScreen(
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive) {
-                streamNowMs = System.currentTimeMillis()
                 announcementViewModel.refresh()
-                viewModel.refreshTokenUsage()
                 delay(30_000L)
             }
         }
@@ -275,8 +283,22 @@ fun ChatScreen(
 
     val profile = uiState.currentProfile
     val brandColor = profile?.themeColorCompose ?: MaterialTheme.colorScheme.primary
+    // Compare against the character accent itself. A light pink/yellow can
+    // pass a page-level contrast check and still fade into its own capsule.
+    val brandContentColor = profileAccentContentColor(
+        profile = profile,
+        isDark = surfaceColor.luminance() < 0.5f,
+        surface = brandColor,
+        fallback = MaterialTheme.colorScheme.onSurface
+    )
+    val isNewConversation = uiState.selectedConversationId == null && uiState.messages.isEmpty()
+    val showAnnouncementBanner = AnnouncementVisibility.shouldShow(
+        isNewConversation = isNewConversation,
+        hasNewArrival = announcementState.hasNewArrival,
+        dismissed = announcementState.bannerDismissed
+    )
     val announcementBannerHeight = if (
-        announcementState.announcement != null && !announcementState.bannerDismissed
+        showAnnouncementBanner && announcementState.announcement != null
     ) {
         48.dp
     } else {
@@ -322,12 +344,15 @@ fun ChatScreen(
                     )
                 }
         ) {
-        Scaffold { padding ->
-            // content 延伸到顶部（TopBar overlay 浮在上方），只用 bottom padding
+        Scaffold(
+            // The chat background and overlays must extend behind both system
+            // bars. Interactive children apply their own tappableElement/IME
+            // protection below.
+            contentWindowInsets = chatScaffoldWindowInsets()
+        ) { _ ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = padding.calculateBottomPadding())
                     .layerBackdrop(backdrop)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -406,24 +431,30 @@ fun ChatScreen(
             profile = profile,
             locale = uiState.locale,
             brandColor = brandColor,
+            brandContentColor = brandContentColor,
             drawerIsOpen = drawerOpen,
             backdropEnabled = backdropEnabled,
             onMenuClick = { drawerOpen = true },
             onShuffle = viewModel::shuffleProfile,
             onProfileClick = { profileModalVisible = true },
-            streamNowMs = streamNowMs,
-            onStreamClick = { navController.navigate(Routes.SCHEDULE) }
+            onScheduleClick = { navController.navigate(Routes.SCHEDULE) }
         )
 
-        AnnouncementBanner(
-            state = announcementState,
-            onOpenDetails = announcementViewModel::openDetails,
-            onCloseDetails = announcementViewModel::closeDetails,
-            onDismiss = announcementViewModel::dismissBanner,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = topBarHeight)
-        )
+        if (showAnnouncementBanner) {
+            AnnouncementBanner(
+                state = announcementState,
+                onOpenDetails = announcementViewModel::openDetails,
+                onCloseDetails = announcementViewModel::closeDetails,
+                onDismiss = announcementViewModel::dismissBanner,
+                backdrop = backdrop,
+                agslEnabled = agslEnabled,
+                backdropEnabled = backdropEnabled,
+                accentColor = brandContentColor,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topBarHeight)
+            )
+        }
 
         // Composer 下方半透明渐变遮罩（与顶栏对称，防止底部系统区与内容打架）
         Box(
@@ -450,6 +481,7 @@ fun ChatScreen(
             onTextChange = { composerText = it },
             onSend = {
                 if (composerText.isNotBlank() || pendingAttachments.isNotEmpty()) {
+                    announcementViewModel.onConversationStarted()
                     viewModel.sendMessage(composerText.trim(), pendingAttachments)
                     composerText = ""
                     pendingAttachments = emptyList()
@@ -462,6 +494,7 @@ fun ChatScreen(
             onToggleReasoning = { viewModel.toggleReasoning() },
             onToggleWebSearch = { viewModel.toggleWebSearch() },
             brandColor = brandColor,
+            brandContrast = brandContentColor,
             agslEnabled = agslEnabled,
             backdrop = backdrop,
             backdropEnabled = backdropEnabled,
@@ -473,11 +506,10 @@ fun ChatScreen(
             onOpenGallery = { galleryLauncher.launch("image/*") },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .then(
-                    // drawer 打开时侧边栏搜索会唤起 IME，此时 Composer 不应跟随上抬
-                    if (drawerOpen) Modifier
-                    else Modifier.windowInsetsPadding(WindowInsets.ime)
-                )
+                // Keep the composer above either the IME or the area where
+                // system navigation can intercept touches. In gesture mode
+                // tappableElement is zero, so the composer remains immersive.
+                .windowInsetsPadding(chatBottomWindowInsets())
         )
 
         } // close chat card Box
@@ -522,18 +554,22 @@ fun ChatScreen(
                 onArchive = viewModel::archiveConversation,
                 onDelete = viewModel::deleteConversation,
                 brandColor = brandColor,
+                brandContentColor = brandContentColor,
                 profileAvatar = profile?.avatar,
                 profileName = profile?.let { profileDisplayName(it, uiState.locale) },
+                authSession = authSession,
                 onSettings = {
                     drawerOpen = false
                     navController.navigate(Routes.SETTINGS)
                 },
-                onOpenArchive = {
+                onHandoff = {
                     drawerOpen = false
-                    navController.navigate(Routes.ARCHIVE)
+                    handoffSummaryVisible = true
                 },
-                tokenUsage = uiState.tokenUsage,
-                tokenUsageError = uiState.tokenUsageError,
+                onAuth = {
+                    drawerOpen = false
+                    onAuthRequest()
+                },
                 backdrop = backdrop,
                 backdropEnabled = backdropEnabled,
                 modifier = Modifier
@@ -557,6 +593,18 @@ fun ChatScreen(
             onClose = { profileModalVisible = false }
         )
     }
+
+    if (handoffSummaryVisible) {
+        HandoffSummaryDialog(
+            state = handoffState,
+            onRefreshIp = handoffViewModel::refreshIp,
+            onManage = {
+                handoffSummaryVisible = false
+                navController.navigate(Routes.HANDOFF)
+            },
+            onDismiss = { handoffSummaryVisible = false }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -570,68 +618,33 @@ private fun ChatTopBar(
     profile: Profile?,
     locale: Locale,
     brandColor: Color,
+    brandContentColor: Color,
     drawerIsOpen: Boolean,
     onMenuClick: () -> Unit,
     onShuffle: () -> Unit,
     onProfileClick: () -> Unit,
-    streamNowMs: Long,
-    onStreamClick: () -> Unit
+    onScheduleClick: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val capsuleShape = RoundedCornerShape(23.dp)
-    val capsuleBorder = if (isDark) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.6f)
-    // 胶囊 modifier：agslEnabled 用 liquidGlass（折射+模糊），否则半透明背景色 fallback；厚边框+阴影做区分
-    //
-    // backdropEnabled=false（主题切换窗口期或 drawer 打开）时停用 liquidGlass/blurGlass，
-    // 改纯色半透明背景：避免 drawBackdrop 在 HWUI 重建期间遇 invalid layer → 全屏黑。
-    val capsuleModifier = if (agslEnabled && backdropEnabled) {
-        Modifier
-            .shadow(2.dp, capsuleShape)
-            .liquidGlass(
-                backdrop = backdrop,
-                shape = capsuleShape,
-                config = LiquidGlassConfig(
-                    refractionHeight = 15.dp,
-                    refractionAmount = 12.dp,
-                    blurRadius = 4.dp,
-                    depthEffect = false,
-                    chromaticAberration = 0f,
-                ),
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-            )
-            .border(1.5.dp, capsuleBorder, capsuleShape)
-    } else if (backdropEnabled) {
-        // 液态玻璃开关关闭但 backdrop 可用：blurGlass 降级
-        Modifier
-            .shadow(2.dp, capsuleShape)
-            .blurGlass(
-                backdrop = backdrop,
-                shape = capsuleShape,
-                blurRadius = 8.dp,
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-            )
-            .border(1.5.dp, capsuleBorder, capsuleShape)
-    } else {
-        // 主题切换窗口期或 drawer 打开：纯色背景，停用所有 backdrop 消费
-        Modifier
-            .shadow(2.dp, capsuleShape)
-            .clip(capsuleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.75f else 0.85f))
-            .border(1.5.dp, capsuleBorder, capsuleShape)
-    }
+    val capsuleModifier = Modifier.glassCapsule(
+        backdrop = backdrop,
+        agslEnabled = agslEnabled,
+        backdropEnabled = backdropEnabled,
+        shape = capsuleShape
+    )
 
     Row(
         modifier = modifier
             .statusBarsPadding()
             .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = CHAT_TOP_BAR_HORIZONTAL_PADDING_DP.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(CHAT_TOP_BAR_GAP_DP.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 左胶囊：hamburger
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(CHAT_TOP_BAR_SIDE_WIDTH_DP.dp)
                 .then(capsuleModifier),
             contentAlignment = Alignment.Center
         ) {
@@ -641,17 +654,7 @@ private fun ChatTopBar(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            if (!drawerIsOpen) {
-                StreamBubble(
-                    nowMs = streamNowMs,
-                    onClick = onStreamClick,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .offset(y = 42.dp)
-                )
-            }
         }
-        // 中胶囊：标题
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -698,15 +701,30 @@ private fun ChatTopBar(
                         text = "Seek",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = brandColor
+                        color = brandContentColor
                     )
                 }
             }
         }
+        // 放送日程胶囊：仅保留图标，位于切换角色按钮左侧
+        Box(
+            modifier = Modifier
+                .size(CHAT_TOP_BAR_SCHEDULE_WIDTH_DP.dp)
+                .then(capsuleModifier)
+                .clickable(onClick = onScheduleClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.DateRange,
+                contentDescription = t("schedule"),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
         // 右胶囊：shuffle
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(CHAT_TOP_BAR_SIDE_WIDTH_DP.dp)
                 .then(capsuleModifier),
             contentAlignment = Alignment.Center
         ) {

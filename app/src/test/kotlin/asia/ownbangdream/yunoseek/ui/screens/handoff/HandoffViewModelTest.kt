@@ -6,6 +6,7 @@ import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,20 @@ class HandoffViewModelTest {
     }
 
     @Test
+    fun `createHandoff error is exposed to the UI`() = runTest(dispatcher) {
+        settingsRepo.settings.value = Settings(handoffToken = null)
+        whenever(chatRepo.createHandoffToken()).thenThrow(RuntimeException("network"))
+        val vm = HandoffViewModel(chatRepo, settingsRepo)
+
+        advanceUntilIdle()
+        vm.createHandoff()
+        advanceUntilIdle()
+
+        assertThat(vm.state.value.pushResult)
+            .isEqualTo(HandoffPushResult.Error("network"))
+    }
+
+    @Test
     fun `push calls chatRepo pushHandoff with token`() = runTest(dispatcher) {
         settingsRepo.settings.value = Settings(handoffToken = "tok123")
         val vm = HandoffViewModel(chatRepo, settingsRepo)
@@ -88,6 +103,19 @@ class HandoffViewModelTest {
     }
 
     @Test
+    fun restoreFromTokenPullsBeforeReplacingCurrentToken() = runTest(dispatcher) {
+        settingsRepo.settings.value = Settings(handoffToken = "old-token")
+        val vm = HandoffViewModel(chatRepo, settingsRepo)
+        advanceUntilIdle()
+
+        vm.restoreFromToken("other-token")
+        advanceUntilIdle()
+
+        verify(chatRepo).pullHandoff("other-token")
+        assertThat(vm.state.value.token).isEqualTo("other-token")
+    }
+
+    @Test
     fun `push error sets error state`() = runTest(dispatcher) {
         settingsRepo.settings.value = Settings(handoffToken = "tok123")
         whenever(chatRepo.pushHandoff("tok123")).thenThrow(RuntimeException("network"))
@@ -96,6 +124,21 @@ class HandoffViewModelTest {
         vm.push()
         advanceUntilIdle()
         assertThat(vm.state.value.pushResult).isInstanceOf(HandoffPushResult.Error::class.java)
+    }
+
+    @Test
+    fun `push cancellation is not converted into an error state`() = runTest(dispatcher) {
+        settingsRepo.settings.value = Settings(handoffToken = "tok123")
+        whenever(chatRepo.pushHandoff("tok123"))
+            .thenThrow(CancellationException("screen closed"))
+        val vm = HandoffViewModel(chatRepo, settingsRepo)
+        advanceUntilIdle()
+
+        val job = vm.push()
+        advanceUntilIdle()
+
+        assertThat(job.isCancelled).isTrue()
+        assertThat(vm.state.value.pushResult).isEqualTo(HandoffPushResult.LOADING)
     }
 }
 

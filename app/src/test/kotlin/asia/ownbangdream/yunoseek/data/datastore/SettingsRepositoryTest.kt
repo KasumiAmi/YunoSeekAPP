@@ -44,8 +44,10 @@ class SettingsRepositoryTest {
         assertThat(settings.webSearchEnabled).isFalse()
         assertThat(settings.reasoningEffort).isEqualTo("medium")
         assertThat(settings.handoffToken).isNull()
+        assertThat(settings.handoffDeletedConversations).isEmpty()
         assertThat(settings.announcementSeen).isNull()
         assertThat(settings.firstLaunch).isTrue()
+        assertThat(settings.skippedApkVersionCode).isNull()
     }
 
     @Test
@@ -98,6 +100,17 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `handoff deletion tombstones persist and can be cleared`(): Unit = runTest {
+        repo.markHandoffConversationDeleted("conversation-1", deletedAt = 1234L)
+        repo.markHandoffConversationDeleted("conversation-1", deletedAt = 1200L)
+        assertThat(repo.settingsFlow.first().handoffDeletedConversations)
+            .containsEntry("conversation-1", 1234L)
+
+        repo.clearHandoffConversationDeleted("conversation-1")
+        assertThat(repo.settingsFlow.first().handoffDeletedConversations).doesNotContainKey("conversation-1")
+    }
+
+    @Test
     fun `setAnnouncementSeen persists and emits new value`(): Unit = runTest {
         repo.setAnnouncementSeen("2026-07-30")
         val settings = repo.settingsFlow.first()
@@ -109,5 +122,14 @@ class SettingsRepositoryTest {
         repo.setFirstLaunch(false)
         val settings = repo.settingsFlow.first()
         assertThat(settings.firstLaunch).isFalse()
+    }
+
+    @Test
+    fun `setSkippedApkVersionCode persists and can be cleared`(): Unit = runTest {
+        repo.setSkippedApkVersionCode(8)
+        assertThat(repo.settingsFlow.first().skippedApkVersionCode).isEqualTo(8)
+
+        repo.setSkippedApkVersionCode(null)
+        assertThat(repo.settingsFlow.first().skippedApkVersionCode).isNull()
     }
 }

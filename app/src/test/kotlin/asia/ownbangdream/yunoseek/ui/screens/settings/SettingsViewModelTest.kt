@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
+import asia.ownbangdream.yunoseek.data.repository.ModelUsageRepository
+import asia.ownbangdream.yunoseek.data.repository.ModelUsageState
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,9 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -104,6 +109,22 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         vm.setLocale(Locale.JA_JP); advanceUntilIdle()
         assertThat(fakeRepo.settings.value.locale).isEqualTo(Locale.JA_JP)
+    }
+
+    @Test
+    fun modelUsageRefreshDelegatesToRepositoryAndExposesState() = runTest(dispatcher) {
+        val usageRepository: ModelUsageRepository = mock()
+        val usageState = MutableStateFlow(ModelUsageState(totalTokens = 1_234))
+        whenever(usageRepository.state).thenReturn(usageState)
+
+        val vm = SettingsViewModel(fakeRepo, usageRepository)
+        advanceUntilIdle()
+        assertThat(vm.modelUsage.value.totalTokens).isEqualTo(1_234)
+
+        vm.refreshModelUsage()
+        advanceUntilIdle()
+
+        verify(usageRepository).refresh()
     }
 }
 

@@ -29,7 +29,7 @@
 
 1. 浅色模式优先使用 `Profile.themeReadable`。
 2. 深色模式优先使用 `Profile.themeContrast`。
-3. 将候选色与当前 Material surface 计算对比度；若低于 4.5，则回退到 `MaterialTheme.colorScheme.onSurface`。这样可以处理阿拉蕾和野乃花在深色模式下的深色 `themeContrast`，避免回退色本身再次不可读。
+3. 将候选色与当前 Material surface 计算对比度；若低于 4.0，则回退到 `MaterialTheme.colorScheme.onSurface`。这个阈值保留 Web 端已有的野乃花 `themeReadable` 品牌色，同时可以处理阿拉蕾和野乃花在深色模式下的深色 `themeContrast`，避免回退色本身再次不可读。
 4. 无角色档案时继续使用 Material 主题的默认前景色。
 
 ## 代码接线
