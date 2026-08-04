@@ -183,4 +183,3 @@ git log --oneline --decorate -8
 ```
 
 Expected: no tracked unstaged changes; only the intended feature commits are present. Leave existing untracked backups and ADB artifacts untouched.
-
