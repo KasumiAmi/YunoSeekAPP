@@ -187,6 +187,10 @@ class ChatViewModel @Inject constructor(
                         settingsRepository.settingsFlow.first().currentProfileKey
                     ).also { _selectedConversationId.value = it }
 
+                val isFirstMessage = chatRepository
+                    .getMessagesWithAttachments(conversationId)
+                    .isEmpty()
+
                 val userMessageId = chatRepository.createMessage(conversationId, MessageRole.USER, text)
                 if (attachments.isNotEmpty()) {
                     chatRepository.insertAttachments(userMessageId, attachments)
@@ -224,7 +228,22 @@ class ChatViewModel @Inject constructor(
 
                 assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
                 chatRepository.updateMessageStreaming(assistantMsgId, true)
-                streamAssistantResponse(conversationId, requireNotNull(assistantMsgId), request)
+                val streamCompleted = streamAssistantResponse(
+                    conversationId,
+                    requireNotNull(assistantMsgId),
+                    request
+                )
+                if (streamCompleted && isFirstMessage && text.isNotBlank()) {
+                    // Keep title generation out of the streaming lifecycle so
+                    // the composer becomes usable as soon as the answer ends.
+                    viewModelScope.launch {
+                        updateConversationTitle(
+                            conversationId = conversationId,
+                            firstMessage = text,
+                            locale = settings.locale.code
+                        )
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -320,7 +339,7 @@ class ChatViewModel @Inject constructor(
         conversationId: String,
         assistantMsgId: String,
         request: ChatRequestDto
-    ) {
+    ): Boolean {
         val assistantContent = StringBuilder()
         val reasoningContent = StringBuilder()
         var providerUsage: Long? = null
@@ -379,6 +398,31 @@ class ChatViewModel @Inject constructor(
             if (!token.isNullOrBlank() && used > 0) {
                 tokenUsageRepository?.add(token, used)
             }
+        }
+        return !streamHadError
+    }
+
+    /**
+     * Title generation is a best-effort follow-up to a successful first
+     * answer. A title-service failure must never replace a valid chat result
+     * with a chat error.
+     */
+    private suspend fun updateConversationTitle(
+        conversationId: String,
+        firstMessage: String,
+        locale: String
+    ) {
+        try {
+            val title = chatRepository.summarizeConversation(firstMessage, locale)
+                ?.take(24)
+                ?.takeIf { it.isNotBlank() }
+            if (title != null) {
+                chatRepository.updateConversationTitle(conversationId, title)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The reply is already complete; keep the default title quietly.
         }
     }
 

@@ -94,6 +94,46 @@ class ChatViewModelStreamingTest {
     }
 
     @Test
+    fun `first completed response replaces default conversation title`() = runTest(dispatcher) {
+        val vm = setupViewModelWithConversation()
+
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(SseEvent.Delta("Hello"), SseEvent.Done)
+        )
+        whenever(repo.summarizeConversation("Hi", "zh-CN"))
+            .thenReturn("关于问候的对话")
+
+        vm.sendMessage("Hi")
+        advanceUntilIdle()
+
+        verify(repo).summarizeConversation("Hi", "zh-CN")
+        verify(repo).updateConversationTitle("conv-1", "关于问候的对话")
+    }
+
+    @Test
+    fun `title generation failure does not turn a completed chat into an error`() = runTest(dispatcher) {
+        val vm = setupViewModelWithConversation()
+
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(SseEvent.Delta("Hello"), SseEvent.Done)
+        )
+        whenever(repo.summarizeConversation("Hi", "zh-CN"))
+            .thenThrow(RuntimeException("title service unavailable"))
+
+        vm.sendMessage("Hi")
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.error).isNull()
+        verify(repo, never()).updateConversationTitle(any(), any())
+    }
+
+    @Test
     fun `sendMessage persists attachments and sends multimodal history`() = runTest(dispatcher) {
         val vm = setupViewModelWithConversation()
         val draft = AttachmentDraft(
@@ -159,6 +199,7 @@ class ChatViewModelStreamingTest {
 
         verify(repo).createMessage("conv-1", MessageRole.USER, "")
         verify(repo).insertAttachments("msg-user", listOf(draft))
+        verify(repo, never()).summarizeConversation(any(), any())
     }
 
     @Test
@@ -255,6 +296,7 @@ class ChatViewModelStreamingTest {
         assertThat(vm.uiState.value.error).isEqualTo("network error")
         assertThat(vm.uiState.value.isStreaming).isFalse()
         verify(repo).updateMessageStreaming("msg-ai", false)
+        verify(repo, never()).summarizeConversation(any(), any())
     }
 
     @Test

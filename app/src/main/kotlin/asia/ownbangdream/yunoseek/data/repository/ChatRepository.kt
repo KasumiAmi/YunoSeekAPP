@@ -16,6 +16,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
@@ -26,6 +27,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ModelHealthDto
+import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.remote.sse.SseParser
 import java.time.Instant
@@ -332,6 +334,23 @@ class ChatRepository(
     suspend fun getAnnouncement() = api.getAnnouncement()
 
     suspend fun getModelHealth(): ModelHealthDto = api.getModelHealth()
+
+    /**
+     * Ask the server-side title provider to summarize the first user message.
+     * The server owns provider selection so the Android client only supplies
+     * the message and UI locale.
+     */
+    suspend fun summarizeConversation(firstMessage: String, locale: String): String? {
+        val text = firstMessage.trim()
+        if (text.isEmpty()) return null
+
+        return api.summarize(
+            SummarizeRequestDto(
+                messages = listOf(ChatMessageDto(role = "user", content = text)),
+                locale = locale
+            )
+        ).title.trim().takeIf { it.isNotEmpty() }
+    }
 
     // ===== Handoff =====
 

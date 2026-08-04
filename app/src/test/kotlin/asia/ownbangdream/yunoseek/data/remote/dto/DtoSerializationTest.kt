@@ -133,11 +133,13 @@ class DtoSerializationTest {
     fun `SummarizeRequestDto serializes correctly`() {
         val request = SummarizeRequestDto(
             messages = listOf(ChatMessageDto(role = "user", content = "Long text")),
-            model = "gpt-4"
+            model = "gpt-4",
+            locale = "zh-CN"
         )
 
         val encoded = json.encodeToString(SummarizeRequestDto.serializer(), request)
         assertThat(encoded).contains("\"model\":\"gpt-4\"")
+        assertThat(encoded).contains("\"locale\":\"zh-CN\"")
         assertThat(encoded).contains("\"role\":\"user\"")
     }
 

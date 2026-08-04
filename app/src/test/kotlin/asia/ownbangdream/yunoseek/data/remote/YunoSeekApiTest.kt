@@ -99,7 +99,8 @@ class YunoSeekApiTest {
 
         val request = SummarizeRequestDto(
             messages = listOf(ChatMessageDto(role = "user", content = "Long")),
-            model = "gpt-4"
+            model = "gpt-4",
+            locale = "zh-CN"
         )
         val dto = api.summarize(request)
         assertThat(dto.title).isEqualTo("Summarized")
@@ -107,6 +108,7 @@ class YunoSeekApiTest {
         val recorded = server.takeRequest()
         assertThat(recorded.method).isEqualTo("POST")
         assertThat(recorded.path).isEqualTo("/api/summarize")
+        assertThat(recorded.body.readUtf8()).contains("\"locale\":\"zh-CN\"")
     }
 
     @Test

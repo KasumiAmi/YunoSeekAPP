@@ -112,7 +112,11 @@ data class DeltaContent(
 @Serializable
 data class SummarizeRequestDto(
     @SerialName("messages") val messages: List<ChatMessageDto>,
-    @SerialName("model") val model: String
+    /**
+     * 保留旧客户端可选的模型字段；正式标题模型由服务端配置决定。
+     */
+    @SerialName("model") val model: String? = null,
+    @SerialName("locale") val locale: String? = null
 )
 
 /**

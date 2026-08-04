@@ -16,6 +16,8 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
+import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeResponseDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import java.time.Instant
@@ -77,6 +79,20 @@ class ChatRepositoryTest {
         val conv = database.conversationDao().getById(id)
         assertThat(conv).isNotNull
         assertThat(conv?.profileKey).isEqualTo("yuno")
+    }
+
+    @Test
+    fun `summarizeConversation sends trimmed first message and locale`() = runTest {
+        api.summarizeResponse = SummarizeResponseDto(title = "  Kotlin 问题排查  ")
+
+        val title = repo.summarizeConversation("  帮我排查 Kotlin 问题  ", "zh-CN")
+
+        assertThat(title).isEqualTo("Kotlin 问题排查")
+        assertThat(api.summarizeCalls).hasSize(1)
+        val request = api.summarizeCalls.single()
+        assertThat(request.locale).isEqualTo("zh-CN")
+        assertThat(request.messages).hasSize(1)
+        assertThat(request.messages.single().content.toString()).isEqualTo("\"帮我排查 Kotlin 问题\"")
     }
 
     @Test
@@ -429,14 +445,18 @@ private fun streamingResponseBody(
 private class FakeApi : YunoSeekApi {
     var chatStreamBody: ResponseBody = "".toResponseBody(null)
     var handoffPayload: HandoffPayloadDto = HandoffPayloadDto()
+    var summarizeResponse: SummarizeResponseDto = SummarizeResponseDto(title = "Summary")
+    val summarizeCalls = mutableListOf<SummarizeRequestDto>()
     val pushHandoffCalls = mutableListOf<HandoffPushRequestDto>()
     val pullHandoffCalls = mutableListOf<HandoffPullRequestDto>()
 
     override suspend fun getConfig() = throw NotImplementedError()
     override suspend fun getModelHealth() = throw NotImplementedError()
     override suspend fun chatStream(request: ChatRequestDto): ResponseBody = chatStreamBody
-    override suspend fun summarize(request: asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto) =
-        throw NotImplementedError()
+    override suspend fun summarize(request: SummarizeRequestDto): SummarizeResponseDto {
+        summarizeCalls.add(request)
+        return summarizeResponse
+    }
     override suspend fun createHandoff(): HandoffCreateResponseDto =
         HandoffCreateResponseDto(token = "fake-token")
     override suspend fun pullHandoff(request: HandoffPullRequestDto): HandoffPayloadDto {
