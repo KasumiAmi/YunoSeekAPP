@@ -122,7 +122,7 @@ function httpsGet(targetUrl, headers = {}, maxRedirects = 5) {
  * @param {object} headers 请求头
  * @returns {Promise<{statusCode: number, headers: object, body: Buffer, mirror: string}>}
  */
-async function githubGetWithMirrors(githubUrl, headers = {}) {
+export async function githubGetWithMirrors(githubUrl, headers = {}, request = httpsGet) {
   // 构造尝试顺序：优先使用缓存的镜像
   const order = [];
   if (preferredMirror !== null) order.push(preferredMirror);
@@ -134,7 +134,7 @@ async function githubGetWithMirrors(githubUrl, headers = {}) {
   for (const mirror of order) {
     const tryUrl = buildMirrorUrl(githubUrl, mirror);
     try {
-      const result = await httpsGet(tryUrl, headers);
+      const result = await request(tryUrl, headers);
       if (result.statusCode >= 200 && result.statusCode < 400) {
         // 成功：缓存此镜像
         if (preferredMirror !== mirror) {
@@ -143,9 +143,13 @@ async function githubGetWithMirrors(githubUrl, headers = {}) {
         }
         return { ...result, mirror };
       }
-      // 404 等客户端错误：不需要尝试其他镜像，直接返回
-      if (result.statusCode === 404 || result.statusCode === 401 || result.statusCode === 403) {
+      // 直连 GitHub 的 4xx 需要原样返回；镜像的 403 可能只是镜像策略拒绝，继续尝试后续镜像。
+      if (result.statusCode === 404 || result.statusCode === 401 || (result.statusCode === 403 && !mirror)) {
         return { ...result, mirror };
+      }
+      if (result.statusCode === 403) {
+        lastErr = new Error(`HTTP ${result.statusCode} via ${mirror || "直连"}`);
+        continue;
       }
       // 5xx 等：继续尝试下一个镜像
       lastErr = new Error(`HTTP ${result.statusCode} via ${mirror || "直连"}`);
@@ -464,14 +468,28 @@ function parseVersionCode(body) {
 /**
  * 从 Release assets 中找到对应 ABI 的 APK
  */
-function findAssetForAbi(assets, abi) {
+export function findAssetForAbi(assets, abi) {
+  const candidates = Array.isArray(assets) ? assets : [];
   // 文件名格式：app-{abi}-release.apk
   const targetName = `app-${abi}-release.apk`;
-  let asset = assets.find((a) => a.name === targetName);
+  let asset = candidates.find((a) => a?.name === targetName);
   if (asset) return asset;
   // 兜底：模糊匹配
-  asset = assets.find((a) => a.name.endsWith(".apk") && a.name.includes(abi));
-  return asset || null;
+  asset = candidates.find((a) =>
+    typeof a?.name === "string" &&
+    a.name.endsWith(".apk") &&
+    a.name.includes(abi)
+  );
+  if (asset) return asset;
+
+  // 当前原生客户端也可能发布单个通用 APK（例如 app-release.apk）。
+  // 只有在没有 ABI 专属包时回退，并且不把其他 ABI 包误当成通用包。
+  const abiInName = /(?:^|[-_.])(armeabi-v7a|arm64-v8a|x86_64|x86)(?:[-_.]|$)/i;
+  return candidates.find((a) =>
+    typeof a?.name === "string" &&
+    a.name.toLowerCase().endsWith(".apk") &&
+    !abiInName.test(a.name)
+  ) || null;
 }
 
 /**
