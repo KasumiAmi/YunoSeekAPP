@@ -16,7 +16,13 @@ class ApkUpdateRepositoryTest {
     @Test
     fun `checkUpdate returns hasUpdate true when latestVersionCode greater`() = runTest {
         whenever(api.checkApkUpdate(100, "arm64-v8a")).thenReturn(
-            ApkUpdateDto(latestVersion = "2.0", latestVersionCode = 200, changelog = "fix", forceUpdate = false)
+            ApkUpdateDto(
+                latestVersion = "2.0",
+                latestVersionCode = 200,
+                changelog = "fix",
+                forceUpdate = false,
+                githubReleaseUrl = "https://github.com/example/app/releases/tag/v2.0"
+            )
         )
         val repo = ApkUpdateRepository(api)
         val result = repo.checkUpdate(currentVersionCode = 100, abi = "arm64-v8a")
@@ -24,6 +30,8 @@ class ApkUpdateRepositoryTest {
         assertThat(result.latestVersion).isEqualTo("2.0")
         assertThat(result.latestVersionCode).isEqualTo(200)
         assertThat(result.forceUpdate).isFalse()
+        assertThat(result.githubReleaseUrl)
+            .isEqualTo("https://github.com/example/app/releases/tag/v2.0")
     }
 
     @Test

@@ -11,7 +11,8 @@ data class ApkUpdateInfo(
     val latestVersion: String?,
     val latestVersionCode: Int?,
     val changelog: String?,
-    val forceUpdate: Boolean
+    val forceUpdate: Boolean,
+    val githubReleaseUrl: String? = null
 )
 
 /**
@@ -34,7 +35,8 @@ class ApkUpdateRepository(
             latestVersion = dto.latestVersion,
             latestVersionCode = dto.latestVersionCode,
             changelog = dto.changelog,
-            forceUpdate = dto.forceUpdate
+            forceUpdate = dto.forceUpdate,
+            githubReleaseUrl = dto.githubReleaseUrl
         )
     }
 

@@ -167,7 +167,8 @@ data class ApkUpdateDto(
     @SerialName("latestVersion") val latestVersion: String? = null,
     @SerialName("latestVersionCode") val latestVersionCode: Int? = null,
     @SerialName("changelog") val changelog: String? = null,
-    @SerialName("forceUpdate") val forceUpdate: Boolean = false
+    @SerialName("forceUpdate") val forceUpdate: Boolean = false,
+    @SerialName("githubReleaseUrl") val githubReleaseUrl: String? = null
 )
 
 /**
