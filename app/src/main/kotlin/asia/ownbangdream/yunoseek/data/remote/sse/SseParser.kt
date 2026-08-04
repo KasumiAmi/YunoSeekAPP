@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * SSE 协议解析器 + `<think>` 状态机（spec 6.2）。
@@ -114,8 +115,8 @@ class SseParser {
         val firstChoice = choices[0].jsonObject
         val delta = firstChoice["delta"]?.jsonObject ?: return
 
-        val content = delta["content"]?.jsonPrimitive?.content
-        val reasoningContent = delta["reasoning_content"]?.jsonPrimitive?.content
+        val content = delta["content"]?.jsonPrimitive?.contentOrNull
+        val reasoningContent = delta["reasoning_content"]?.jsonPrimitive?.contentOrNull
 
         // reasoning_content 字段直接作为 ReasoningDelta
         if (reasoningContent != null) {

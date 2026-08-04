@@ -164,6 +164,18 @@ class SseParserTest {
     }
 
     @Test
+    fun `JSON null delta fields do not become literal null text`() {
+        val chunk = """
+            data: {"choices":[{"delta":{"content":null,"reasoning_content":null}}]}
+
+        """.trimIndent() + "\n"
+
+        val events = parser.parse(chunk)
+
+        assertThat(events).isEmpty()
+    }
+
+    @Test
     fun `malformed JSON in data line produces no event`() {
         val chunk = "data: not-json\n\n"
         val events = parser.parse(chunk)
