@@ -112,6 +112,7 @@ fun ConversationList(
     messages: List<MessageWithAttachments>,
     isStreaming: Boolean,
     profile: Profile?,
+    reasoningEnabled: Boolean = false,
     modifier: Modifier = Modifier,
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
@@ -184,6 +185,7 @@ fun ConversationList(
                 maxWidth = maxWidth,
                 brandColor = brandColor,
                 avatarUrl = avatarUrl,
+                reasoningEnabled = reasoningEnabled,
                 modifier = animModifier,
                 onCopy = onCopy,
                 onEdit = onEdit,
@@ -216,6 +218,7 @@ private fun MessageBubble(
     maxWidth: Dp,
     brandColor: Color,
     avatarUrl: String?,
+    reasoningEnabled: Boolean,
     modifier: Modifier = Modifier,
     onCopy: (String) -> Unit,
     onEdit: (MessageWithAttachments) -> Unit,
@@ -284,7 +287,7 @@ private fun MessageBubble(
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     MessageAttachmentRow(attachments)
-                    message.reasoning?.takeIf { it.isNotBlank() }?.let { reasoning ->
+                    visibleReasoning(reasoningEnabled, message.reasoning)?.let { reasoning ->
                         ReasoningBox(reasoning)
                     }
                     if (message.content.isBlank() && message.isStreaming) {

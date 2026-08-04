@@ -391,6 +391,7 @@ fun ChatScreen(
                                 messages = uiState.messages,
                                 isStreaming = uiState.isStreaming,
                                 profile = profile,
+                                reasoningEnabled = uiState.reasoningEnabled,
                                 modifier = Modifier.fillMaxSize(),
                                 topPadding = topBarHeight + announcementBannerHeight,
                                 bottomPadding = 120.dp,

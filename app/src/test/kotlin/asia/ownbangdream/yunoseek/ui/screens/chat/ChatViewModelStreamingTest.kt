@@ -56,12 +56,12 @@ class ChatViewModelStreamingTest {
         Dispatchers.resetMain()
     }
 
-    private suspend fun TestScope.setupViewModelWithConversation(): ChatViewModel {
+    private suspend fun TestScope.setupViewModelWithConversation(reasoningEnabled: Boolean = false): ChatViewModel {
         whenever(repo.createConversation("yuno")).thenReturn("conv-1")
         whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeMessagesWithAttachments(any())).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
-        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
+        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(reasoningEnabled = reasoningEnabled)))
 
         val vm = ChatViewModel(repo, settings)
         advanceUntilIdle()
@@ -204,7 +204,7 @@ class ChatViewModelStreamingTest {
 
     @Test
     fun `sendMessage with reasoning delta appends to reasoning field`() = runTest(dispatcher) {
-        val vm = setupViewModelWithConversation()
+        val vm = setupViewModelWithConversation(reasoningEnabled = true)
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
@@ -218,6 +218,23 @@ class ChatViewModelStreamingTest {
 
         // Throttled flush: final reasoning must be persisted via setMessageReasoning
         verify(repo, atLeast(1)).setMessageReasoning("msg-ai", "thinking...")
+    }
+
+    @Test
+    fun `sendMessage with reasoning disabled does not persist reasoning delta`() = runTest(dispatcher) {
+        val vm = setupViewModelWithConversation()
+
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(SseEvent.ReasoningDelta("hidden thinking..."), SseEvent.Done)
+        )
+
+        vm.sendMessage("Hi")
+        advanceUntilIdle()
+
+        verify(repo, never()).setMessageReasoning(any(), any())
     }
 
     @Test

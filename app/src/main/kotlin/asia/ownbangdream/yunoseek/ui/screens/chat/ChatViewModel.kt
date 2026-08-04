@@ -351,7 +351,7 @@ class ChatViewModel @Inject constructor(
             val now = System.currentTimeMillis()
             if (force || now - lastFlushTime >= flushIntervalMs) {
                 chatRepository.setMessageContent(assistantMsgId, assistantContent.toString())
-                if (reasoningContent.isNotEmpty()) {
+                if (request.reasoning == true && reasoningContent.isNotEmpty()) {
                     chatRepository.setMessageReasoning(assistantMsgId, reasoningContent.toString())
                 }
                 lastFlushTime = now
@@ -365,8 +365,10 @@ class ChatViewModel @Inject constructor(
                     flushIfNeeded(force = false)
                 }
                 is SseEvent.ReasoningDelta -> {
-                    reasoningContent.append(event.content)
-                    flushIfNeeded(force = false)
+                    if (request.reasoning == true) {
+                        reasoningContent.append(event.content)
+                        flushIfNeeded(force = false)
+                    }
                 }
                 is SseEvent.SearchResults -> {
                     chatRepository.setMessageSearchResults(assistantMsgId, event.results)
@@ -393,7 +395,7 @@ class ChatViewModel @Inject constructor(
             val used = providerUsage ?: TokenUsageEstimator.estimate(
                 request = request,
                 assistant = assistantContent.toString(),
-                reasoning = reasoningContent.toString()
+                reasoning = if (request.reasoning == true) reasoningContent.toString() else ""
             )
             if (!token.isNullOrBlank() && used > 0) {
                 tokenUsageRepository?.add(token, used)
