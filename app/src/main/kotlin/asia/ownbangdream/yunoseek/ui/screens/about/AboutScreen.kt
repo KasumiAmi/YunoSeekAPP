@@ -21,8 +21,10 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,7 +65,9 @@ private const val BILIBILI_PINK = 0xFFFB7299
 @Composable
 fun AboutScreen(
     navController: NavHostController,
-    vm: SettingsViewModel = hiltViewModel()
+    vm: SettingsViewModel = hiltViewModel(),
+    isCheckingForUpdate: Boolean = false,
+    onCheckForUpdate: () -> Unit = {}
 ) {
     val settings by vm.state.collectAsStateWithLifecycle()
     val profile = remember(settings.currentProfileKey) {
@@ -130,6 +134,22 @@ fun AboutScreen(
                     iconTint = brandColor,
                     title = t("buildTime"),
                     value = BuildConfig.BUILD_TIME
+                )
+                AboutClickRow(
+                    icon = Icons.Filled.SystemUpdate,
+                    iconTint = brandColor,
+                    title = t("checkUpdate"),
+                    trailing = {
+                        if (isCheckingForUpdate) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            AboutCaret()
+                        }
+                    },
+                    onClick = onCheckForUpdate
                 )
             }
 
@@ -221,6 +241,7 @@ private fun AboutClickRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconTint: Color,
     title: String,
+    trailing: @Composable () -> Unit = { AboutCaret() },
     onClick: () -> Unit
 ) {
     Surface(
@@ -241,12 +262,17 @@ private fun AboutClickRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp).weight(1f)
             )
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
+            trailing()
         }
     }
+}
+
+@Composable
+private fun AboutCaret() {
+    Icon(
+        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(18.dp)
+    )
 }

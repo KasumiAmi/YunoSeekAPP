@@ -49,6 +49,7 @@ import asia.ownbangdream.yunoseek.data.handoff.HandoffSyncCoordinator
 import asia.ownbangdream.yunoseek.data.repository.ApkUpdateInfo
 import asia.ownbangdream.yunoseek.data.repository.ApkUpdateRepository
 import asia.ownbangdream.yunoseek.data.repository.shouldShowApkUpdate
+import asia.ownbangdream.yunoseek.data.repository.shouldShowManualApkUpdate
 import asia.ownbangdream.yunoseek.data.repository.ScheduleRepository
 import asia.ownbangdream.yunoseek.data.notification.ScheduleNotificationScheduler
 import asia.ownbangdream.yunoseek.data.notification.ScheduleNotificationContract
@@ -60,6 +61,8 @@ import asia.ownbangdream.yunoseek.data.remote.dto.AuthProviderDto
 import asia.ownbangdream.yunoseek.i18n.I18n
 import asia.ownbangdream.yunoseek.ui.components.AuthAccountDialog
 import asia.ownbangdream.yunoseek.ui.components.NotificationPermissionDialog
+import asia.ownbangdream.yunoseek.ui.components.UpdateCheckStatus
+import asia.ownbangdream.yunoseek.ui.components.UpdateCheckStatusDialog
 import asia.ownbangdream.yunoseek.ui.navigation.AppNavHost
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.profile.Profiles
@@ -313,12 +316,59 @@ class MainActivity : ComponentActivity() {
                                     !settings.notificationPermissionPromptShown
                         }
 
+                        var updateInfo by remember { mutableStateOf<ApkUpdateInfo?>(null) }
+                        var showUpdateDialog by remember { mutableStateOf(false) }
+                        var showUpdateStatusDialog by remember { mutableStateOf(false) }
+                        var downloading by remember { mutableStateOf(false) }
+                        var updateCheckStatus by remember { mutableStateOf(UpdateCheckStatus.IDLE) }
+
+                        val runUpdateCheck: (Boolean) -> Unit = { manual ->
+                            if (updateCheckStatus != UpdateCheckStatus.CHECKING) {
+                                updateCheckStatus = UpdateCheckStatus.CHECKING
+                                showUpdateStatusDialog = false
+                                showUpdateDialog = false
+                                updateInfo = null
+                                lifecycleScope.launch {
+                                    try {
+                                        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+                                        val info = apkUpdateRepository.checkUpdate(BuildConfig.VERSION_CODE, abi)
+                                        val shouldShow = if (manual) {
+                                            shouldShowManualApkUpdate(info)
+                                        } else {
+                                            shouldShowApkUpdate(info, settings.skippedApkVersionCode)
+                                        }
+                                        if (shouldShow) {
+                                            updateInfo = info
+                                            updateCheckStatus = UpdateCheckStatus.IDLE
+                                            showUpdateDialog = true
+                                        } else if (manual) {
+                                            updateCheckStatus = UpdateCheckStatus.UP_TO_DATE
+                                            showUpdateStatusDialog = true
+                                        } else {
+                                            updateCheckStatus = UpdateCheckStatus.IDLE
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        updateCheckStatus = if (manual) {
+                                            UpdateCheckStatus.FAILED
+                                        } else {
+                                            UpdateCheckStatus.IDLE
+                                        }
+                                        showUpdateStatusDialog = manual
+                                    }
+                                }
+                            }
+                        }
+
                         val startDestination = Routes.CHAT
                         AppNavHost(
                             navController = navController,
                             startDestination = startDestination,
                             authSession = authSession,
-                            onAuthRequest = { showAuthDialog = true }
+                            onAuthRequest = { showAuthDialog = true },
+                            isCheckingForUpdate = updateCheckStatus == UpdateCheckStatus.CHECKING,
+                            onCheckForUpdate = { runUpdateCheck(true) }
                         )
                         if (showSplash) {
                             val systemDark = isSystemInDarkTheme()
@@ -399,22 +449,10 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // APK 更新检查
-                        var updateInfo by remember { mutableStateOf<ApkUpdateInfo?>(null) }
-                        var showUpdateDialog by remember { mutableStateOf(false) }
-                        var downloading by remember { mutableStateOf(false) }
-
                         LaunchedEffect(Unit) {
                             kotlinx.coroutines.delay(5000)
                             if (!BuildConfig.DEBUG) {
-                                try {
-                                    val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
-                                    val info = apkUpdateRepository.checkUpdate(BuildConfig.VERSION_CODE, abi)
-                                    if (shouldShowApkUpdate(info, settings.skippedApkVersionCode)) {
-                                        updateInfo = info
-                                        showUpdateDialog = true
-                                    }
-                                } catch (_: Exception) {}
+                                runUpdateCheck(false)
                             }
                         }
 
@@ -434,6 +472,20 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     showUpdateDialog = false
+                                }
+                            )
+                        }
+
+                        if (showUpdateStatusDialog) {
+                            UpdateCheckStatusDialog(
+                                status = updateCheckStatus,
+                                onDismiss = {
+                                    showUpdateStatusDialog = false
+                                    updateCheckStatus = UpdateCheckStatus.IDLE
+                                },
+                                onRetry = {
+                                    showUpdateStatusDialog = false
+                                    runUpdateCheck(true)
                                 }
                             )
                         }

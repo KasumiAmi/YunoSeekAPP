@@ -59,4 +59,28 @@ class ApkUpdatePolicyTest {
             )
         ).isFalse()
     }
+
+    @Test
+    fun `manual update check ignores postponed version but still requires a usable update`() {
+        val available = ApkUpdateInfo(
+            hasUpdate = true,
+            latestVersion = "2.1.0",
+            latestVersionCode = 8,
+            changelog = "fixes",
+            forceUpdate = false
+        )
+
+        assertThat(shouldShowApkUpdate(available, skippedVersionCode = 8)).isFalse()
+        assertThat(shouldShowManualApkUpdate(available)).isTrue()
+        assertThat(
+            shouldShowManualApkUpdate(
+                available.copy(hasUpdate = false)
+            )
+        ).isFalse()
+        assertThat(
+            shouldShowManualApkUpdate(
+                available.copy(latestVersionCode = null)
+            )
+        ).isFalse()
+    }
 }

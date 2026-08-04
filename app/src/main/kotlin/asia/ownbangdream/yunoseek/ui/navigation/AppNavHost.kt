@@ -29,7 +29,9 @@ fun AppNavHost(
     navController: NavHostController,
     startDestination: String = Routes.CHAT,
     authSession: AuthSession? = null,
-    onAuthRequest: () -> Unit = {}
+    onAuthRequest: () -> Unit = {},
+    isCheckingForUpdate: Boolean = false,
+    onCheckForUpdate: () -> Unit = {}
 ) {
     NavHost(
         navController = navController,
@@ -59,7 +61,11 @@ fun AppNavHost(
             )
         }
         composable(Routes.ABOUT) {
-            asia.ownbangdream.yunoseek.ui.screens.about.AboutScreen(navController)
+            asia.ownbangdream.yunoseek.ui.screens.about.AboutScreen(
+                navController = navController,
+                isCheckingForUpdate = isCheckingForUpdate,
+                onCheckForUpdate = onCheckForUpdate
+            )
         }
         composable(Routes.LICENSES) {
             asia.ownbangdream.yunoseek.ui.screens.licenses.LicensesScreen(navController)

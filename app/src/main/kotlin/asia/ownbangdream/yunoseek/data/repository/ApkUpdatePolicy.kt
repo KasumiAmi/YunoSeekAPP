@@ -13,3 +13,7 @@ internal fun shouldShowApkUpdate(
 ): Boolean = info.hasUpdate && info.latestVersionCode != null && (
     info.forceUpdate || info.latestVersionCode != skippedVersionCode
 )
+
+/** Manual checks are explicit user intent, so they can revisit a postponed version. */
+internal fun shouldShowManualApkUpdate(info: ApkUpdateInfo): Boolean =
+    info.hasUpdate && info.latestVersionCode != null
