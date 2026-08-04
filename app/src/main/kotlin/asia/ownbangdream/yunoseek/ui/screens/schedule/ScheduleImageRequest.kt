@@ -15,3 +15,6 @@ internal fun scheduleImageRequestHeaders(imageUrl: String): Map<String, String> 
         "Referer" to SCHEDULE_IMAGE_REFERER
     )
 }
+
+internal fun scheduleImageFallbackLabel(isJapanese: Boolean): String =
+    if (isJapanese) "画像なし" else "暂无图片"

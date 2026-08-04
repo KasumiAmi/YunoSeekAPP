@@ -442,7 +442,15 @@ class MainActivity : ComponentActivity() {
                             asia.ownbangdream.yunoseek.ui.components.ApkDownloadOverlay(downloader = apkDownloader)
                             LaunchedEffect(Unit) {
                                 val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
-                                apkDownloader.download(apkUpdateRepository.downloadUrl(abi))
+                                val expectedVersionCode = updateInfo?.latestVersionCode
+                                if (expectedVersionCode == null) {
+                                    downloading = false
+                                    return@LaunchedEffect
+                                }
+                                apkDownloader.download(
+                                    url = apkUpdateRepository.downloadUrl(abi),
+                                    expectedVersionCode = expectedVersionCode
+                                )
                                 if (apkDownloader.state.value.completed) {
                                     try {
                                         val uri = apkDownloader.getApkUri()

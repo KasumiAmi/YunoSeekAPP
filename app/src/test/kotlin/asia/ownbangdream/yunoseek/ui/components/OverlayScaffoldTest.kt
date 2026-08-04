@@ -36,4 +36,14 @@ class OverlayScaffoldTest {
         assertThat(result.top).isEqualTo(82.dp)
         assertThat(result.bottom).isEqualTo(48.dp)
     }
+
+    @Test
+    fun `top bar stays transparent before content reaches it`() {
+        assertThat(overlayTopBarScrimAlpha(scrolled = false)).isEqualTo(0f)
+    }
+
+    @Test
+    fun `top bar becomes opaque enough to cover scrolled content`() {
+        assertThat(overlayTopBarScrimAlpha(scrolled = true)).isEqualTo(0.96f)
+    }
 }

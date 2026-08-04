@@ -163,7 +163,7 @@ private fun ScheduleContent(
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                             loading = {},
-                            error = {}
+                            error = { ScheduleImageFallback(text = showTitle) }
                         )
                     }
                     Spacer(Modifier.size(4.dp))
@@ -482,15 +482,9 @@ private fun EpisodeRow(episode: Episode, isJa: Boolean) {
                                         ) { CircularProgressIndicator(modifier = Modifier.size(20.dp)) }
                                     },
                                     error = {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "—",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        ScheduleImageFallback(
+                                            text = scheduleImageFallbackLabel(isJapanese = isJa)
+                                        )
                                     }
                                 )
                             }
@@ -529,6 +523,24 @@ private fun EpisodeRow(episode: Episode, isJa: Boolean) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScheduleImageFallback(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

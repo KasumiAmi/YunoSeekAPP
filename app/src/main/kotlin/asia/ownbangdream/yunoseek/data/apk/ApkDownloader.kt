@@ -3,6 +3,7 @@ package asia.ownbangdream.yunoseek.data.apk
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,9 @@ import okhttp3.Request
 import okio.buffer
 import okio.sink
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * APK 下载状态。
@@ -39,24 +43,27 @@ class ApkDownloader(
     private val _state = MutableStateFlow(DownloadState())
     val state: StateFlow<DownloadState> = _state.asStateFlow()
 
-    suspend fun download(url: String) = withContext(Dispatchers.IO) {
+    suspend fun download(url: String, expectedVersionCode: Int) = withContext(Dispatchers.IO) {
         _state.value = DownloadState()
+        val updateDirectory = context.externalCacheDir ?: context.cacheDir
+        val apkFile = File(updateDirectory, "yunoseek-update.apk")
+        val temporaryFile = File(updateDirectory, "yunoseek-update.apk.part")
+        temporaryFile.delete()
         try {
             val request = Request.Builder().url(url).build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     _state.value = _state.value.copy(error = "HTTP ${response.code}")
-                    return@use
+                    return@withContext
                 }
                 val body = response.body ?: run {
                     _state.value = _state.value.copy(error = "Empty body")
-                    return@use
+                    return@withContext
                 }
                 val contentLength = body.contentLength()
                 val totalBytes = if (contentLength > 0) contentLength else 0L
-                val apkFile = File(context.externalCacheDir, "yunoseek-update.apk")
-                apkFile.parentFile?.mkdirs()
-                apkFile.outputStream().use { output ->
+                updateDirectory.mkdirs()
+                temporaryFile.outputStream().use { output ->
                     val source = body.source()
                     val sink = output.sink().buffer()
                     val buffer = okio.Buffer()
@@ -75,15 +82,44 @@ class ApkDownloader(
                     }
                     sink.flush()
                 }
+
+                val metadata = inspectApkArtifact(context, temporaryFile)
+                val expectation = ApkArtifactExpectation(
+                    packageName = context.packageName,
+                    versionCode = expectedVersionCode.toLong(),
+                    supportedAbis = Build.SUPPORTED_ABIS.toSet()
+                )
+                if (!isValidApkArtifact(metadata, expectation)) {
+                    temporaryFile.delete()
+                    _state.value = _state.value.copy(error = "Invalid APK update")
+                    return@withContext
+                }
+
+                try {
+                    Files.move(
+                        temporaryFile.toPath(),
+                        apkFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(
+                        temporaryFile.toPath(),
+                        apkFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
+                }
                 _state.value = _state.value.copy(completed = true)
             }
         } catch (e: Exception) {
+            temporaryFile.delete()
             _state.value = _state.value.copy(error = e.localizedMessage ?: e.toString())
         }
     }
 
     fun getApkUri(): Uri {
-        val apkFile = File(context.externalCacheDir, "yunoseek-update.apk")
+        val updateDirectory = context.externalCacheDir ?: context.cacheDir
+        val apkFile = File(updateDirectory, "yunoseek-update.apk")
         return FileProvider.getUriForFile(
             context,
             "${context.packageName}.apk.fileprovider",

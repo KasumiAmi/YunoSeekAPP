@@ -40,24 +40,29 @@ internal val TopBarWithBackContentHeight = 58.dp
 fun TopBarWithBack(
     title: String,
     onBack: () -> Unit,
+    scrolled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val surface = MaterialTheme.colorScheme.surface
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(statusBarHeight + TopBarWithBackContentHeight)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        surface.copy(alpha = 0.9f),
-                        surface.copy(alpha = 0.5f),
-                        Color.Transparent
-                    )
+    val backgroundModifier = if (scrolled) {
+        modifier.background(surface.copy(alpha = overlayTopBarScrimAlpha(scrolled)))
+    } else {
+        modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    surface.copy(alpha = 0.9f),
+                    surface.copy(alpha = 0.5f),
+                    Color.Transparent
                 )
             )
+        )
+    }
+    Box(
+        modifier = backgroundModifier
+            .fillMaxWidth()
+            .height(statusBarHeight + TopBarWithBackContentHeight)
     ) {
         Row(
             modifier = Modifier
