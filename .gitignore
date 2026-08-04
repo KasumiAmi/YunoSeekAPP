@@ -39,6 +39,13 @@ video/
 # 工作日志（本地保留，不提交）
 memory/
 
+# 本地备份与自动化调试产物（截图、UI XML、调试数据库等）
+.backups/
+artifacts/
+docs/*.png
+docs/*.xml
+gradle/gradle-daemon-jvm.properties
+
 # OS
 .DS_Store
 Thumbs.db
@@ -46,3 +53,4 @@ Thumbs.db
 
 # Gradle wrapper jar 提交，其他不提交
 !gradle/wrapper/gradle-wrapper.jar
+docs/superpowers/plans/2026-08-04-yunoseek-promo-video.md
