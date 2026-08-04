@@ -160,6 +160,7 @@ object Translations {
         "mustUpdate" to mapOf(Locale.ZH_CN to "必须更新", Locale.ZH_HK to "必須更新", Locale.ZH_TW to "必須更新", Locale.JA_JP to "アップデートが必要です"),
         "newVersionFound" to mapOf(Locale.ZH_CN to "发现新版本", Locale.ZH_HK to "發現新版本", Locale.ZH_TW to "發現新版本", Locale.JA_JP to "新しいバージョン"),
         "newVersionMessage" to mapOf(Locale.ZH_CN to "新版本 {v} 可用", Locale.ZH_HK to "新版本 {v} 已推出", Locale.ZH_TW to "新版本 {v} 已推出", Locale.JA_JP to "新しいバージョン {v} が利用可能です"),
+        "viewRelease" to mapOf(Locale.ZH_CN to "查看 Release 详情", Locale.ZH_HK to "查看 Release 詳情", Locale.ZH_TW to "查看 Release 詳情", Locale.JA_JP to "Release の詳細を見る"),
         "downloadNow" to mapOf(Locale.ZH_CN to "立即下载", Locale.ZH_HK to "立即下載", Locale.ZH_TW to "立即下載", Locale.JA_JP to "今すぐダウンロード"),
         "later" to mapOf(Locale.ZH_CN to "稍后", Locale.ZH_HK to "稍後", Locale.ZH_TW to "稍後", Locale.JA_JP to "あとで"),
         "updateReady" to mapOf(Locale.ZH_CN to "更新已就绪", Locale.ZH_HK to "更新已就緒", Locale.ZH_TW to "更新已就緒", Locale.JA_JP to "アップデートの準備ができました"),

@@ -461,6 +461,7 @@ class MainActivity : ComponentActivity() {
                                 latestVersion = updateInfo!!.latestVersion,
                                 changelog = updateInfo!!.changelog,
                                 forceUpdate = updateInfo!!.forceUpdate,
+                                releaseUrl = updateInfo!!.githubReleaseUrl,
                                 onDownload = {
                                     showUpdateDialog = false
                                     downloading = true
