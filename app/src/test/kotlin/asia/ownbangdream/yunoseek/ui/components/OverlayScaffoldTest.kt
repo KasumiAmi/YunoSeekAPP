@@ -38,12 +38,8 @@ class OverlayScaffoldTest {
     }
 
     @Test
-    fun `top bar stays transparent before content reaches it`() {
-        assertThat(overlayTopBarScrimAlpha(scrolled = false)).isEqualTo(0f)
-    }
-
-    @Test
-    fun `top bar becomes opaque enough to cover scrolled content`() {
-        assertThat(overlayTopBarScrimAlpha(scrolled = true)).isEqualTo(0.96f)
+    fun `top bar uses the conversation gradient overlay stops`() {
+        assertThat(overlayTopBarGradientAlphas())
+            .containsExactly(0.9f, 0.5f, 0f)
     }
 }

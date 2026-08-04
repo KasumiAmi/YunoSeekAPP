@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import asia.ownbangdream.yunoseek.i18n.t
@@ -40,25 +39,18 @@ internal val TopBarWithBackContentHeight = 58.dp
 fun TopBarWithBack(
     title: String,
     onBack: () -> Unit,
-    scrolled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val surface = MaterialTheme.colorScheme.surface
 
-    val backgroundModifier = if (scrolled) {
-        modifier.background(surface.copy(alpha = overlayTopBarScrimAlpha(scrolled)))
-    } else {
-        modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    surface.copy(alpha = 0.9f),
-                    surface.copy(alpha = 0.5f),
-                    Color.Transparent
-                )
-            )
+    val backgroundModifier = modifier.background(
+        Brush.verticalGradient(
+            colors = overlayTopBarGradientAlphas().map { alpha ->
+                surface.copy(alpha = alpha)
+            }
         )
-    }
+    )
     Box(
         modifier = backgroundModifier
             .fillMaxWidth()
