@@ -42,6 +42,24 @@ data class HandoffPullRequestDto(
 )
 
 /**
+ * 引继码 pull/push 的统一响应。服务端同时保留根级 conversations 以兼容旧客户端，
+ * 新客户端优先读取 snapshot，这样删除墓碑等字段不会被丢弃。
+ */
+@Serializable
+data class HandoffSyncResponseDto(
+    @SerialName("snapshot") val snapshot: HandoffPayloadDto? = null,
+    @SerialName("conversations") val conversations: List<HandoffConversationDto> = emptyList(),
+    @SerialName("deletedConversations") val deletedConversations: List<HandoffDeletionDto> = emptyList(),
+    @SerialName("savedAt") val savedAt: Long? = null,
+    @SerialName("conversationCount") val conversationCount: Int? = null
+) {
+    fun payload(): HandoffPayloadDto = snapshot ?: HandoffPayloadDto(
+        conversations = conversations,
+        deletedConversations = deletedConversations
+    )
+}
+
+/**
  * push 请求体（POST /api/handoff/push）。
  */
 @Serializable

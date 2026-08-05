@@ -274,6 +274,62 @@ class ChatViewModelStreamingTest {
     }
 
     @Test
+    fun `completed answer immediately synchronizes the handoff snapshot`() = runTest(dispatcher) {
+        whenever(repo.createConversation("yuno")).thenReturn("conv-1")
+        whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(handoffToken = "handoff-a")))
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Delta("answer"), SseEvent.Done))
+
+        val vm = ChatViewModel(repo, settings)
+        advanceUntilIdle()
+        vm.sendMessage("Hi")
+        advanceUntilIdle()
+
+        val order = inOrder(repo)
+        order.verify(repo).updateMessageStreaming("msg-ai", false)
+        order.verify(repo).syncHandoff("handoff-a")
+    }
+
+    @Test
+    fun `retried answer immediately synchronizes the handoff snapshot`() = runTest(dispatcher) {
+        val target = MessageWithAttachments(
+            message = MessageEntity(
+                id = "msg-ai",
+                conversationId = "conv-1",
+                role = MessageRole.ASSISTANT,
+                content = "old answer",
+                reasoning = null,
+                createdAt = Instant.EPOCH,
+                isStreaming = false,
+                searchResults = null
+            ),
+            attachments = emptyList()
+        )
+        whenever(repo.createConversation("yuno")).thenReturn("conv-1")
+        whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(listOf(target)))
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(handoffToken = "handoff-a")))
+        whenever(repo.startNewMessageVersion("msg-ai")).thenReturn(1)
+        whenever(repo.getMessagesForRetry("conv-1", "msg-ai")).thenReturn(emptyList())
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Delta("answer"), SseEvent.Done))
+
+        val vm = ChatViewModel(repo, settings)
+        advanceUntilIdle()
+        vm.selectConversation("conv-1")
+        advanceUntilIdle()
+        vm.retryMessage("msg-ai")
+        advanceUntilIdle()
+
+        val order = inOrder(repo)
+        order.verify(repo).updateMessageStreaming("msg-ai", false)
+        order.verify(repo).syncHandoff("handoff-a")
+    }
+
+    @Test
     fun `stopStreaming cancels the stream job`() = runTest(dispatcher) {
         val vm = setupViewModelWithConversation()
 

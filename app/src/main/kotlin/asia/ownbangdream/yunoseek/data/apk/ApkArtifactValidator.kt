@@ -20,11 +20,23 @@ internal data class ApkArtifactExpectation(
 internal fun isValidApkArtifact(
     metadata: ApkArtifactMetadata?,
     expectation: ApkArtifactExpectation
-): Boolean {
-    if (metadata == null) return false
-    if (metadata.packageName != expectation.packageName) return false
-    if (metadata.versionCode != expectation.versionCode) return false
-    return metadata.abis.isEmpty() || metadata.abis.any(expectation.supportedAbis::contains)
+): Boolean = validateApkArtifact(metadata, expectation) == null
+
+internal fun validateApkArtifact(
+    metadata: ApkArtifactMetadata?,
+    expectation: ApkArtifactExpectation
+): String? {
+    if (metadata == null) return "Invalid APK update"
+    if (metadata.packageName != expectation.packageName) {
+        return "APK package mismatch: expected ${expectation.packageName}, got ${metadata.packageName ?: "unknown"}"
+    }
+    if (metadata.versionCode != expectation.versionCode) {
+        return "APK version mismatch: expected ${expectation.versionCode}, got ${metadata.versionCode ?: "unknown"}"
+    }
+    if (metadata.abis.isNotEmpty() && metadata.abis.none(expectation.supportedAbis::contains)) {
+        return "APK ABI mismatch: supported ${expectation.supportedAbis.sorted().joinToString()}, got ${metadata.abis.sorted().joinToString()}"
+    }
+    return null
 }
 
 internal fun inspectApkArtifact(

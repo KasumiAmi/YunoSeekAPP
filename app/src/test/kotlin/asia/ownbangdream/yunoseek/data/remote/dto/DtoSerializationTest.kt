@@ -214,6 +214,16 @@ class DtoSerializationTest {
     }
 
     @Test
+    fun `HandoffSyncResponseDto reads nested snapshot and root compatibility fields`() {
+        val dto = json.decodeFromString<HandoffSyncResponseDto>(
+            """{"snapshot":{"conversations":[{"id":"c1"}]},"conversations":[{"id":"c1"}],"savedAt":1234}"""
+        )
+
+        assertThat(dto.savedAt).isEqualTo(1234L)
+        assertThat(dto.payload().conversations.single().id).isEqualTo("c1")
+    }
+
+    @Test
     fun `AnimeScheduleDto deserializes episodes structure`() {
         val source = """
         {

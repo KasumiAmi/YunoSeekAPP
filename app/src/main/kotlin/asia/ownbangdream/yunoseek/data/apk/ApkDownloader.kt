@@ -43,6 +43,10 @@ class ApkDownloader(
     private val _state = MutableStateFlow(DownloadState())
     val state: StateFlow<DownloadState> = _state.asStateFlow()
 
+    fun reportError(message: String) {
+        _state.value = _state.value.copy(error = message, completed = false)
+    }
+
     suspend fun download(url: String, expectedVersionCode: Int) = withContext(Dispatchers.IO) {
         _state.value = DownloadState()
         val updateDirectory = context.externalCacheDir ?: context.cacheDir
@@ -89,9 +93,10 @@ class ApkDownloader(
                     versionCode = expectedVersionCode.toLong(),
                     supportedAbis = Build.SUPPORTED_ABIS.toSet()
                 )
-                if (!isValidApkArtifact(metadata, expectation)) {
+                val validationError = validateApkArtifact(metadata, expectation)
+                if (validationError != null) {
                     temporaryFile.delete()
-                    _state.value = _state.value.copy(error = "Invalid APK update")
+                    _state.value = _state.value.copy(error = validationError)
                     return@withContext
                 }
 

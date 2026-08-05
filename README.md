@@ -156,7 +156,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - `app/build/outputs/apk/debug/app-debug.apk`
 - `app/build/outputs/apk/release/app-release.apk`
 
-当前版本为 `versionName = 2.0.0`、`versionCode = 7`，`minSdk = 29`、`targetSdk = 37`。Release 构建启用 `isMinifyEnabled = true` 与 `isShrinkResources = true`，由 R8 移除不可达代码并压缩资源；当前输出为单 APK，不再按 Expo / RN 或 ABI 目录生成多个包。
+当前版本为 `versionName = 2.0.1_0805`、`versionCode = 8`，`minSdk = 29`、`targetSdk = 37`。Release 构建启用 `isMinifyEnabled = true` 与 `isShrinkResources = true`，由 R8 移除不可达代码并压缩资源；当前输出为单 APK，不再按 Expo / RN 或 ABI 目录生成多个包。
 
 ### CI / 云端构建
 

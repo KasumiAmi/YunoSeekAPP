@@ -14,6 +14,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageVersionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffSyncResponseDto
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -60,6 +61,7 @@ class ChatRepositoryHandoffVersionTest {
 
     @Test
     fun `push handoff includes persisted assistant versions`() = runTest {
+        whenever(api.pushHandoff(any())).thenReturn(HandoffSyncResponseDto())
         val conversationId = repository.createConversation("yuno")
         val assistant = MessageEntity(
             id = "assistant-push",
@@ -98,35 +100,37 @@ class ChatRepositoryHandoffVersionTest {
     @Test
     fun `pull handoff restores persisted assistant versions`() = runTest {
         whenever(api.pullHandoff(any<HandoffPullRequestDto>())).thenReturn(
-            HandoffPayloadDto(
-                conversations = listOf(
-                    HandoffConversationDto(
-                        id = "conversation-pull",
-                        title = "Imported",
-                        profileKey = "yuno",
-                        createdAt = 1_000L,
-                        updatedAt = 2_000L,
-                        pinned = false,
-                        archivedAt = null,
-                        lastMessagePreview = "current",
-                        tokenCount = 4L,
-                        messages = listOf(
-                            HandoffMessageDto(
-                                id = "assistant-pull",
-                                role = "ASSISTANT",
-                                content = "current",
-                                reasoning = null,
-                                createdAt = 1_500L,
-                                isStreaming = false,
-                                searchResults = null,
-                                currentVersion = 1,
-                                versionCount = 2,
-                                versions = listOf(
-                                    HandoffMessageVersionDto(
-                                        versionIndex = 0,
-                                        content = "old",
-                                        reasoning = "old reasoning",
-                                        searchResults = null
+            HandoffSyncResponseDto(
+                snapshot = HandoffPayloadDto(
+                    conversations = listOf(
+                        HandoffConversationDto(
+                            id = "conversation-pull",
+                            title = "Imported",
+                            profileKey = "yuno",
+                            createdAt = 1_000L,
+                            updatedAt = 2_000L,
+                            pinned = false,
+                            archivedAt = null,
+                            lastMessagePreview = "current",
+                            tokenCount = 4L,
+                            messages = listOf(
+                                HandoffMessageDto(
+                                    id = "assistant-pull",
+                                    role = "ASSISTANT",
+                                    content = "current",
+                                    reasoning = null,
+                                    createdAt = 1_500L,
+                                    isStreaming = false,
+                                    searchResults = null,
+                                    currentVersion = 1,
+                                    versionCount = 2,
+                                    versions = listOf(
+                                        HandoffMessageVersionDto(
+                                            versionIndex = 0,
+                                            content = "old",
+                                            reasoning = "old reasoning",
+                                            searchResults = null
+                                        )
                                     )
                                 )
                             )

@@ -35,6 +35,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
 import asia.ownbangdream.yunoseek.BuildConfig
 import asia.ownbangdream.yunoseek.data.apk.ApkDownloader
+import asia.ownbangdream.yunoseek.data.apk.createApkInstallIntent
 import asia.ownbangdream.yunoseek.data.auth.AuthProviderLaunch
 import asia.ownbangdream.yunoseek.data.auth.AuthSession
 import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
@@ -320,6 +321,7 @@ class MainActivity : ComponentActivity() {
                         var showUpdateDialog by remember { mutableStateOf(false) }
                         var showUpdateStatusDialog by remember { mutableStateOf(false) }
                         var downloading by remember { mutableStateOf(false) }
+                        var downloadAttempt by remember { mutableStateOf(0) }
                         var updateCheckStatus by remember { mutableStateOf(UpdateCheckStatus.IDLE) }
 
                         val runUpdateCheck: (Boolean) -> Unit = { manual ->
@@ -465,6 +467,7 @@ class MainActivity : ComponentActivity() {
                                 onDownload = {
                                     showUpdateDialog = false
                                     downloading = true
+                                    downloadAttempt += 1
                                 },
                                 onLater = {
                                     updateInfo?.latestVersionCode?.let { versionCode ->
@@ -492,12 +495,17 @@ class MainActivity : ComponentActivity() {
                         }
 
                         if (downloading) {
-                            asia.ownbangdream.yunoseek.ui.components.ApkDownloadOverlay(downloader = apkDownloader)
-                            LaunchedEffect(Unit) {
+                            asia.ownbangdream.yunoseek.ui.components.ApkDownloadOverlay(
+                                downloader = apkDownloader,
+                                onRetry = { downloadAttempt += 1 },
+                                onDismiss = { downloading = false }
+                            )
+                            LaunchedEffect(downloading, downloadAttempt) {
+                                if (!downloading) return@LaunchedEffect
                                 val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
                                 val expectedVersionCode = updateInfo?.latestVersionCode
                                 if (expectedVersionCode == null) {
-                                    downloading = false
+                                    apkDownloader.reportError("Missing expected APK version")
                                     return@LaunchedEffect
                                 }
                                 apkDownloader.download(
@@ -507,17 +515,18 @@ class MainActivity : ComponentActivity() {
                                 if (apkDownloader.state.value.completed) {
                                     try {
                                         val uri = apkDownloader.getApkUri()
-                                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                                            setDataAndType(uri, "application/vnd.android.package-archive")
-                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        val intent = createApkInstallIntent(uri)
+                                        if (intent.resolveActivity(packageManager) == null) {
+                                            apkDownloader.reportError("No APK installer is available")
+                                        } else {
+                                            startActivity(intent)
+                                            downloading = false
                                         }
-                                        startActivity(intent)
-                                    } catch (_: Throwable) {}
-                                    downloading = false
-                                } else if (apkDownloader.state.value.error != null) {
-                                    // Download failed — reset downloading so user can dismiss/retry
-                                    downloading = false
+                                    } catch (error: Throwable) {
+                                        apkDownloader.reportError(
+                                            error.message ?: "Unable to open APK installer"
+                                        )
+                                    }
                                 }
                             }
                         }

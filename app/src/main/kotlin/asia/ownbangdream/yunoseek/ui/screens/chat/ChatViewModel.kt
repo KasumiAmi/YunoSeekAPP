@@ -180,6 +180,7 @@ class ChatViewModel @Inject constructor(
 
         streamJob = viewModelScope.launch {
             var assistantMsgId: String? = null
+            var streamCompleted = false
             try {
                 // Auto-create conversation if none selected (matches original RN behavior)
                 val conversationId = _selectedConversationId.value
@@ -228,7 +229,7 @@ class ChatViewModel @Inject constructor(
 
                 assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
                 chatRepository.updateMessageStreaming(assistantMsgId, true)
-                val streamCompleted = streamAssistantResponse(
+                streamCompleted = streamAssistantResponse(
                     conversationId,
                     requireNotNull(assistantMsgId),
                     request
@@ -250,6 +251,9 @@ class ChatViewModel @Inject constructor(
                 _error.value = e.message ?: e.toString()
             } finally {
                 assistantMsgId?.let { chatRepository.updateMessageStreaming(it, false) }
+                if (streamCompleted) {
+                    syncHandoffAfterAnswer()
+                }
                 _isStreaming.value = false
             }
         }
@@ -269,6 +273,7 @@ class ChatViewModel @Inject constructor(
         _error.value = null
         streamJob = viewModelScope.launch {
             var assistantMsgId: String? = null
+            var streamCompleted = false
             try {
                 chatRepository.startNewMessageVersion(messageId) ?: return@launch
                 assistantMsgId = messageId
@@ -276,13 +281,16 @@ class ChatViewModel @Inject constructor(
                 val history = chatRepository.getMessagesForRetry(conversationId, messageId)
                 val request = buildChatRequest(history, currentSettings)
                 chatRepository.updateMessageStreaming(messageId, true)
-                streamAssistantResponse(conversationId, messageId, request)
+                streamCompleted = streamAssistantResponse(conversationId, messageId, request)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _error.value = e.message ?: e.toString()
             } finally {
                 assistantMsgId?.let { chatRepository.updateMessageStreaming(it, false) }
+                if (streamCompleted) {
+                    syncHandoffAfterAnswer()
+                }
                 _isStreaming.value = false
             }
         }
@@ -402,6 +410,19 @@ class ChatViewModel @Inject constructor(
             }
         }
         return !streamHadError
+    }
+
+    /**
+     * Push the completed local answer and apply the server merge immediately.
+     * The foreground coordinator remains the retry/fallback path when the
+     * network is unavailable.
+     */
+    private suspend fun syncHandoffAfterAnswer() {
+        val token = settingsRepository.settingsFlow.first().handoffToken
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return
+        runCatching { chatRepository.syncHandoff(token) }
     }
 
     /**

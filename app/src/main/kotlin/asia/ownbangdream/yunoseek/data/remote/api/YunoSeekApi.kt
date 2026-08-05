@@ -6,9 +6,9 @@ import asia.ownbangdream.yunoseek.data.remote.dto.AnimeScheduleDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ApkUpdateDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffCreateResponseDto
-import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffSyncResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ModelHealthDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ServerConfigDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
@@ -41,10 +41,10 @@ interface YunoSeekApi {
     suspend fun createHandoff(): HandoffCreateResponseDto
 
     @POST("api/handoff/pull")
-    suspend fun pullHandoff(@Body request: HandoffPullRequestDto): HandoffPayloadDto
+    suspend fun pullHandoff(@Body request: HandoffPullRequestDto): HandoffSyncResponseDto
 
     @POST("api/handoff/push")
-    suspend fun pushHandoff(@Body request: HandoffPushRequestDto): Unit
+    suspend fun pushHandoff(@Body request: HandoffPushRequestDto): HandoffSyncResponseDto
 
     @GET("api/anime-schedule")
     suspend fun getAnimeSchedule(): AnimeScheduleDto

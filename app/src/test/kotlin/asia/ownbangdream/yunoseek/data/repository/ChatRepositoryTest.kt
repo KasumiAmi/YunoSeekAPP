@@ -14,6 +14,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffDeletionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffSyncResponseDto
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
@@ -398,6 +399,26 @@ class ChatRepositoryTest {
     }
 
     @Test
+    fun `pushHandoff applies the server merged response`(): Unit = runTest {
+        api.pushHandoffResponse = HandoffSyncResponseDto(
+            snapshot = HandoffPayloadDto(
+                conversations = listOf(
+                    HandoffPayloadDtoFixtures.conversationDto(
+                        id = "merged-1",
+                        msgId = "merged-m1",
+                        attId = "merged-a1"
+                    )
+                )
+            )
+        )
+
+        repo.pushHandoff("tok-push")
+
+        assertThat(database.conversationDao().getById("merged-1")).isNotNull
+        assertThat(database.messageDao().getByConversation("merged-1")).hasSize(1)
+    }
+
+    @Test
     fun `setHandoffToken persists token via settings`(): Unit = runTest {
         repo.setHandoffToken("new-token")
         val settings = settings.settingsFlow.first()
@@ -445,6 +466,7 @@ private fun streamingResponseBody(
 private class FakeApi : YunoSeekApi {
     var chatStreamBody: ResponseBody = "".toResponseBody(null)
     var handoffPayload: HandoffPayloadDto = HandoffPayloadDto()
+    var pushHandoffResponse: HandoffSyncResponseDto = HandoffSyncResponseDto()
     var summarizeResponse: SummarizeResponseDto = SummarizeResponseDto(title = "Summary")
     val summarizeCalls = mutableListOf<SummarizeRequestDto>()
     val pushHandoffCalls = mutableListOf<HandoffPushRequestDto>()
@@ -459,12 +481,13 @@ private class FakeApi : YunoSeekApi {
     }
     override suspend fun createHandoff(): HandoffCreateResponseDto =
         HandoffCreateResponseDto(token = "fake-token")
-    override suspend fun pullHandoff(request: HandoffPullRequestDto): HandoffPayloadDto {
+    override suspend fun pullHandoff(request: HandoffPullRequestDto): HandoffSyncResponseDto {
         pullHandoffCalls.add(request)
-        return handoffPayload
+        return HandoffSyncResponseDto(snapshot = handoffPayload)
     }
-    override suspend fun pushHandoff(request: HandoffPushRequestDto) {
+    override suspend fun pushHandoff(request: HandoffPushRequestDto): HandoffSyncResponseDto {
         pushHandoffCalls.add(request)
+        return pushHandoffResponse
     }
     override suspend fun getAnimeSchedule() = throw NotImplementedError()
     override suspend fun checkApkUpdate(versionCode: Int, abi: String) = throw NotImplementedError()

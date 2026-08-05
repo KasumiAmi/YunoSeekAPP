@@ -46,6 +46,16 @@ class ApkArtifactValidatorTest {
     }
 
     @Test
+    fun `reports the actual and expected version when an update artifact is stale`() {
+        assertThat(
+            validateApkArtifact(
+                ApkArtifactMetadata("asia.ownbangdream.yunoseek", 7, setOf("x86_64")),
+                expectation
+            )
+        ).isEqualTo("APK version mismatch: expected 8, got 7")
+    }
+
+    @Test
     fun `rejects abi mismatch when artifact contains native libraries`() {
         assertThat(
             isValidApkArtifact(

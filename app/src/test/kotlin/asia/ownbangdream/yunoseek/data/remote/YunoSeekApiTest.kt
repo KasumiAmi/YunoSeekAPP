@@ -140,10 +140,12 @@ class YunoSeekApiTest {
 
     @Test
     fun `pushHandoff sends POST to api-handoff-push with token and snapshot`() = runTest {
-        server.enqueue(MockResponse().setBody(""))
+        server.enqueue(MockResponse().setBody("""{"snapshot":{"conversations":[]},"conversations":[]}"""))
 
         val payload = HandoffPayloadDto(conversations = emptyList())
-        api.pushHandoff(HandoffPushRequestDto(token = "tok123", snapshot = payload))
+        val response = api.pushHandoff(HandoffPushRequestDto(token = "tok123", snapshot = payload))
+
+        assertThat(response.snapshot).isNotNull
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("POST")

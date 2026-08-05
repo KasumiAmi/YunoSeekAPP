@@ -366,12 +366,13 @@ class ChatRepository(
      * 推送引继码：收集所有会话+消息+附件 → HandoffConverter → API。
      */
     suspend fun pushHandoff(token: String) = handoffMutex.withLock {
-        api.pushHandoff(
+        val response = api.pushHandoff(
             HandoffPushRequestDto(
                 token = token,
                 snapshot = buildHandoffSnapshot()
             )
         )
+        applyHandoffPayload(response.payload())
     }
 
     /**
@@ -385,7 +386,7 @@ class ChatRepository(
                 snapshot = buildHandoffSnapshot()
             )
         )
-        applyHandoffPayload(merged)
+        applyHandoffPayload(merged.payload())
     }
 
     /**
@@ -407,8 +408,8 @@ class ChatRepository(
      * 拉取引继码：API → DTO → HandoffConverter → 插入数据库。
      */
     suspend fun pullHandoff(token: String) = handoffMutex.withLock {
-        val dto = api.pullHandoff(HandoffPullRequestDto(token = token))
-        applyHandoffPayload(dto)
+        val response = api.pullHandoff(HandoffPullRequestDto(token = token))
+        applyHandoffPayload(response.payload())
     }
 
     private suspend fun buildHandoffSnapshot(): HandoffPayloadDto {

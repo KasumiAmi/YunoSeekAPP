@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +20,11 @@ import asia.ownbangdream.yunoseek.data.apk.ApkDownloader
 import asia.ownbangdream.yunoseek.i18n.t
 
 @Composable
-fun ApkDownloadOverlay(downloader: ApkDownloader) {
+fun ApkDownloadOverlay(
+    downloader: ApkDownloader,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val state by downloader.state.collectAsStateWithLifecycle()
     Box(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -33,6 +38,14 @@ fun ApkDownloadOverlay(downloader: ApkDownloader) {
                 state.error != null -> {
                     Text(t("downloadFailed"), color = MaterialTheme.colorScheme.error)
                     Text(state.error!!, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.material3.TextButton(onClick = onDismiss) {
+                            Text(t("close"))
+                        }
+                        androidx.compose.material3.TextButton(onClick = onRetry) {
+                            Text(t("retry"))
+                        }
+                    }
                 }
                 state.completed -> {
                     Text(t("installing"), style = MaterialTheme.typography.titleMedium)
