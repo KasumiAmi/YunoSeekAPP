@@ -58,6 +58,7 @@ data class ChatRequestDto(
     @SerialName("reasoning") val reasoning: Boolean? = null,
     @SerialName("reasoningEffort") val reasoningEffort: String? = null,
     @SerialName("webSearch") val webSearch: Boolean? = null,
+    @SerialName("vision") val vision: Boolean = false,
     @SerialName("profileKey") val profileKey: String? = null,
     @SerialName("profileName") val profileName: String? = null,
     @SerialName("locale") val locale: String? = null

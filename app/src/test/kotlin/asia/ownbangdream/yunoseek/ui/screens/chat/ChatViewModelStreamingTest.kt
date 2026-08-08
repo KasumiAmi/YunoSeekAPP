@@ -11,6 +11,7 @@ import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
 import asia.ownbangdream.yunoseek.data.usage.TokenUsageRepository
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +43,7 @@ import java.time.Instant
 class ChatViewModelStreamingTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val requestJson = Json { encodeDefaults = true }
     private val repo: ChatRepository = mock()
     private val settings: SettingsRepository = mock()
     private val tokenUsage: TokenUsageRepository = mock()
@@ -88,6 +90,13 @@ class ChatViewModelStreamingTest {
 
         verify(repo).createMessage("conv-1", MessageRole.USER, "Hi")
         verify(repo).createMessage("conv-1", MessageRole.ASSISTANT, "")
+        val requestCaptor = argumentCaptor<ChatRequestDto>()
+        verify(repo).chatStream(requestCaptor.capture())
+        val encodedRequest = requestJson.encodeToString(
+            ChatRequestDto.serializer(),
+            requestCaptor.firstValue
+        )
+        assertThat(encodedRequest).contains("\"vision\":false")
         // Throttled flush: final content must be persisted via setMessageContent
         verify(repo, atLeast(1)).setMessageContent("msg-ai", "Hello World")
         verify(repo).updateMessageStreaming("msg-ai", false)
@@ -175,6 +184,11 @@ class ChatViewModelStreamingTest {
         val content = requestCaptor.firstValue.messages.single().content
         assertThat(content).isInstanceOf(JsonArray::class.java)
         assertThat(content.toString()).contains("data:image/jpeg;base64,YWJj")
+        val encodedRequest = requestJson.encodeToString(
+            ChatRequestDto.serializer(),
+            requestCaptor.firstValue
+        )
+        assertThat(encodedRequest).contains("\"vision\":true")
     }
 
     @Test
@@ -191,7 +205,23 @@ class ChatViewModelStreamingTest {
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(
+            listOf(
+                MessageWithAttachments(
+                    message = MessageEntity(
+                        id = "msg-user",
+                        conversationId = "conv-1",
+                        role = MessageRole.USER,
+                        content = "",
+                        reasoning = null,
+                        createdAt = Instant.EPOCH,
+                        isStreaming = false,
+                        searchResults = null
+                    ),
+                    attachments = listOf(draft.toEntity("msg-user"))
+                )
+            )
+        )
         whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Done))
 
         vm.sendMessage("", listOf(draft))
@@ -200,6 +230,15 @@ class ChatViewModelStreamingTest {
         verify(repo).createMessage("conv-1", MessageRole.USER, "")
         verify(repo).insertAttachments("msg-user", listOf(draft))
         verify(repo, never()).summarizeConversation(any(), any())
+        val requestCaptor = argumentCaptor<ChatRequestDto>()
+        verify(repo).chatStream(requestCaptor.capture())
+        assertThat(requestCaptor.firstValue.messages.single().content)
+            .isInstanceOf(JsonArray::class.java)
+        val encodedRequest = requestJson.encodeToString(
+            ChatRequestDto.serializer(),
+            requestCaptor.firstValue
+        )
+        assertThat(encodedRequest).contains("\"vision\":true")
     }
 
     @Test

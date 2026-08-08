@@ -203,29 +203,7 @@ class ChatViewModel @Inject constructor(
 
                 val settings = settingsRepository.settingsFlow.first()
                 val history = chatRepository.getMessagesWithAttachments(conversationId)
-                val messages = history.map { item ->
-                    val msg = item.message
-                    val imageDataUris = item.attachments
-                        .filter { it.type == AttachmentType.IMAGE }
-                        .map { attachment ->
-                            "data:${attachment.mimeType};base64,${attachment.base64String}"
-                        }
-                    ChatMessageDto(
-                        role = msg.role.name.lowercase(),
-                        content = ChatMessageContent.from(msg.content, imageDataUris),
-                        reasoningContent = msg.reasoning,
-                        profileKey = settings.currentProfileKey,
-                        profileName = null
-                    )
-                }
-                val request = ChatRequestDto(
-                    messages = messages,
-                    reasoning = settings.reasoningEnabled,
-                    reasoningEffort = settings.reasoningEffort,
-                    webSearch = settings.webSearchEnabled,
-                    profileKey = settings.currentProfileKey,
-                    locale = settings.locale.name
-                )
+                val request = buildChatRequest(history, settings)
 
                 assistantMsgId = chatRepository.createMessage(conversationId, MessageRole.ASSISTANT, "")
                 chatRepository.updateMessageStreaming(assistantMsgId, true)
@@ -318,6 +296,9 @@ class ChatViewModel @Inject constructor(
         history: List<MessageWithAttachments>,
         currentSettings: Settings
     ): ChatRequestDto {
+        val hasImageAttachment = history.any { item ->
+            item.attachments.any { attachment -> attachment.type == AttachmentType.IMAGE }
+        }
         val messages = history.map { item ->
             val msg = item.message
             val imageDataUris = item.attachments
@@ -338,6 +319,7 @@ class ChatViewModel @Inject constructor(
             reasoning = currentSettings.reasoningEnabled,
             reasoningEffort = currentSettings.reasoningEffort,
             webSearch = currentSettings.webSearchEnabled,
+            vision = hasImageAttachment,
             profileKey = currentSettings.currentProfileKey,
             locale = currentSettings.locale.name
         )

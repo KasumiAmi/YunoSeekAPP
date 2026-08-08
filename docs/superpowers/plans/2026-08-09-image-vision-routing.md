@@ -28,15 +28,15 @@
 - Consumes: existing `ChatViewModel.sendMessage`, `ChatRequestDto.serializer()`, and the captured `ChatRequestDto`.
 - Produces: failing assertions proving that image requests need `"vision":true` and text-only requests need `"vision":false`.
 
-- [ ] **Step 1: Add serialization assertions to the existing image test.**
+- [x] **Step 1: Add serialization assertions to the existing image test.**
 
 Use the test's captured request and the existing `Json { encodeDefaults = true }` configuration to assert the request contains `"vision":true`, while retaining the existing data-URI assertion.
 
-- [ ] **Step 2: Add the matching text-only assertion.**
+- [x] **Step 2: Add the matching text-only assertion.**
 
 Capture the request from the existing text-only send test and assert its serialized body contains `"vision":false`.
 
-- [ ] **Step 3: Run the focused test to verify the expected failure.**
+- [x] **Step 3: Run the focused test to verify the expected failure.**
 
 Run:
 
@@ -56,15 +56,15 @@ Expected: the test task fails because the current `ChatRequestDto` serialization
 - Consumes: the existing list of `MessageWithAttachments` values and `AttachmentType.IMAGE` filtering.
 - Produces: `ChatRequestDto(..., vision = hasImageAttachment)` for both initial sends and retries.
 
-- [ ] **Step 1: Add the serialized DTO field.**
+- [x] **Step 1: Add the serialized DTO field.**
 
 Add `@SerialName("vision") val vision: Boolean = false` to `ChatRequestDto`, preserving the existing constructor defaults and serialized field names.
 
-- [ ] **Step 2: Derive the flag in the ViewModel.**
+- [x] **Step 2: Derive the flag in the ViewModel.**
 
 Set `hasImageAttachment` while mapping the history, and pass it to `ChatRequestDto.vision` in both the initial send construction and `buildChatRequest` used by retries.
 
-- [ ] **Step 3: Run the focused regression tests.**
+- [x] **Step 3: Run the focused regression tests.**
 
 Run the Task 1 command. Expected: both vision assertions and the existing image content assertions pass.
 
@@ -78,7 +78,7 @@ Run the Task 1 command. Expected: both vision assertions and the existing image 
 - Consumes: the implemented DTO and ViewModel behavior.
 - Produces: fresh Gradle evidence for the targeted tests and the complete unit-test suite.
 
-- [ ] **Step 1: Run the complete unit-test task.**
+- [x] **Step 1: Run the complete unit-test task.**
 
 Run:
 
@@ -88,6 +88,6 @@ Run:
 
 Expected: `BUILD SUCCESSFUL` with zero failing tests.
 
-- [ ] **Step 2: Inspect the final diff and backup.**
+- [x] **Step 2: Inspect the final diff and backup.**
 
 Run `git diff --check`, `git diff --stat`, and `git status --short`; confirm only the intended DTO, ViewModel, tests, and design/plan documents changed, while the five-file backup remains intact.
