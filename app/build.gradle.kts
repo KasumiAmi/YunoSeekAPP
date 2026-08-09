@@ -27,8 +27,8 @@ android {
         applicationId = "asia.ownbangdream.yunoseek"
         minSdk = 29
         targetSdk = 37
-        versionCode = 9
-        versionName = "2.0.1_0805"
+        versionCode = 10
+        versionName = "2.0.1_0809"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
