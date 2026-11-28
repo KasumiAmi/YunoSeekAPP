@@ -5,8 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,15 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,9 +35,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,27 +50,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.components.AuthAccountCard
 import asia.ownbangdream.yunoseek.ui.components.AuthAccountDialog
+import asia.ownbangdream.yunoseek.ui.components.GroupedItemPosition
+import asia.ownbangdream.yunoseek.ui.components.GroupedListRow
 import asia.ownbangdream.yunoseek.ui.components.OverlayScaffold
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,10 +84,11 @@ fun SettingsScreen(
     val authSession by vm.authSession.collectAsStateWithLifecycle()
     val authProviders by vm.authProviders.collectAsStateWithLifecycle()
     val authError by vm.authError.collectAsStateWithLifecycle()
+    val claimStatus by vm.claimStatus.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val degradedHint = t("liquidGlassDegradedHint")
+    val dynamicUnsupportedHint = t("dynamicColorUnsupported")
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var showThemeDialog by remember { mutableStateOf(false) }
@@ -115,7 +114,7 @@ fun SettingsScreen(
         title = t("settings"),
         onBack = { navController.popBackStack() },
         snackbarHostState = snackbarHostState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        containerColor = MaterialTheme.colorScheme.surface
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -127,7 +126,9 @@ fun SettingsScreen(
                 TokenUsageCard(
                     state = modelUsage,
                     onRefresh = vm::refreshModelUsage,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                    locale = settings.locale,
+                    onMeasureLatency = vm::measureLatency,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
                 )
             }
             item {
@@ -138,6 +139,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
+
             // ── 外观 ──
             item { GroupHeader(t(settingsSectionFor(SettingsPreference.THEME).titleKey)) }
             item {
@@ -146,6 +148,7 @@ fun SettingsScreen(
                         title = t("theme"),
                         supporting = t("themeDesc"),
                         icon = Icons.Filled.DarkMode,
+                        position = GroupedItemPosition.TOP,
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -153,25 +156,33 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Caret()
                             }
                         },
                         onClick = { showThemeDialog = true }
                     )
-                    SwitchRow(
-                        title = t("liquidGlass"),
-                        supporting = t("liquidGlassDesc"),
-                        icon = Icons.Filled.AutoAwesome,
-                        checked = settings.liquidGlassEnabled,
-                        onToggle = {
-                            val turningOn = !settings.liquidGlassEnabled
-                            vm.toggleLiquidGlass()
-                            if (turningOn && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                scope.launch { snackbarHostState.showSnackbar(degradedHint) }
+                    SettingsRow(
+                        title = t("dynamicColor"),
+                        supporting = t("dynamicColorDesc"),
+                        icon = Icons.Filled.Palette,
+                        position = GroupedItemPosition.BOTTOM,
+                        trailing = {
+                            Switch(
+                                checked = settings.dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                                onCheckedChange = { enabled ->
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        vm.setDynamicColorEnabled(enabled)
+                                    } else {
+                                        scope.launch { snackbarHostState.showSnackbar(dynamicUnsupportedHint) }
+                                    }
+                                }
+                            )
+                        },
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                vm.toggleDynamicColor()
+                            } else {
+                                scope.launch { snackbarHostState.showSnackbar(dynamicUnsupportedHint) }
                             }
                         }
                     )
@@ -186,6 +197,7 @@ fun SettingsScreen(
                         title = t("language"),
                         supporting = t("languageDesc"),
                         icon = Icons.Filled.Language,
+                        position = GroupedItemPosition.TOP,
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -193,14 +205,18 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Caret()
                             }
                         },
                         onClick = { showLocaleDialog = true }
+                    )
+                    SettingsRow(
+                        title = t("schedule"),
+                        supporting = t("scheduleDesc"),
+                        icon = Icons.Filled.DateRange,
+                        position = GroupedItemPosition.BOTTOM,
+                        trailing = { Caret() },
+                        onClick = { navController.navigate(Routes.SCHEDULE) }
                     )
                 }
             }
@@ -213,6 +229,7 @@ fun SettingsScreen(
                         title = t("notificationPermission"),
                         supporting = t("notificationPermissionDesc"),
                         icon = Icons.Filled.Notifications,
+                        position = GroupedItemPosition.SINGLE,
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -250,6 +267,7 @@ fun SettingsScreen(
                         title = t("handoff"),
                         supporting = t("handoffDesc"),
                         icon = Icons.Filled.Sync,
+                        position = GroupedItemPosition.TOP,
                         trailing = { Caret() },
                         onClick = { navController.navigate(Routes.HANDOFF) }
                     )
@@ -257,6 +275,7 @@ fun SettingsScreen(
                         title = t("archive"),
                         supporting = t("archiveDesc"),
                         icon = Icons.Filled.Folder,
+                        position = GroupedItemPosition.BOTTOM,
                         trailing = { Caret() },
                         onClick = { navController.navigate(Routes.ARCHIVE) }
                     )
@@ -271,22 +290,21 @@ fun SettingsScreen(
                         title = t("about"),
                         supporting = t("aboutDesc"),
                         icon = Icons.Filled.Info,
+                        position = GroupedItemPosition.SINGLE,
                         trailing = { Caret() },
                         onClick = { navController.navigate(Routes.ABOUT) }
                     )
                 }
             }
 
-            // 底部留白
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
 
-    // ── 主题选择 Dialog ──
     if (showThemeDialog) {
         SelectionDialog(
             title = t("theme"),
-            options = ThemeMode.values().toList(),
+            options = ThemeMode.entries,
             selected = settings.themeMode,
             optionLabel = { themeModeKey(it) },
             onSelect = { mode ->
@@ -297,11 +315,10 @@ fun SettingsScreen(
         )
     }
 
-    // ── 语言选择 Dialog ──
     if (showLocaleDialog) {
         SelectionDialog(
             title = t("language"),
-            options = Locale.values().toList(),
+            options = Locale.entries,
             selected = settings.locale,
             optionLabel = { localeKey(it) },
             onSelect = { locale ->
@@ -317,6 +334,8 @@ fun SettingsScreen(
             session = authSession,
             providers = authProviders,
             error = authError,
+            handoffToken = settings.handoffToken,
+            claimStatus = claimStatus,
             onLogin = { provider ->
                 vm.authLoginUrl(provider.id)?.let { url ->
                     runCatching {
@@ -329,22 +348,22 @@ fun SettingsScreen(
                 vm.clearAuthError()
                 vm.refreshAuth()
             },
-            onDismiss = { showAuthDialog = false }
+            onClaimHandoff = vm::claimHandoffToken,
+            onDismiss = {
+                vm.clearClaimStatus()
+                showAuthDialog = false
+            }
         )
     }
 }
 
-/**
- * 分组卡片：圆角 Surface，左右 16dp 边距不触及屏幕边缘。
- * 内部 ListItem 的 ripple 被 Surface shape 自动裁切。
- */
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         content()
     }
@@ -354,15 +373,12 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
 private fun GroupHeader(text: String) {
     Text(
         text = text,
-        modifier = Modifier.padding(start = 32.dp, top = 24.dp, end = 16.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 28.dp, top = 22.dp, end = 16.dp, bottom = 8.dp),
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.primary
     )
 }
 
-/**
- * 组内分隔线：左缩进 72dp 对齐文字起始位置，不触及卡片左右边缘。
- */
 @Composable
 private fun Caret() {
     Icon(
@@ -376,13 +392,13 @@ private fun Caret() {
 private fun SettingsRow(
     title: String,
     icon: ImageVector,
+    position: GroupedItemPosition,
     onClick: () -> Unit,
     supporting: String = "",
     trailing: @Composable () -> Unit = {}
 ) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    GroupedListRow(
+        position = position,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
@@ -401,50 +417,6 @@ private fun SettingsRow(
                 )
             },
             trailingContent = trailing,
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-        )
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    title: String,
-    icon: ImageVector,
-    checked: Boolean,
-    onToggle: () -> Unit,
-    supporting: String = ""
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                role = Role.Switch,
-                onValueChange = { onToggle() }
-            )
-    ) {
-        ListItem(
-            headlineContent = { Text(text = title, style = MaterialTheme.typography.titleMedium) },
-            supportingContent = if (supporting.isNotBlank()) {
-                { Text(supporting, style = MaterialTheme.typography.bodyMedium) }
-            } else null,
-            leadingContent = {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-            },
-            trailingContent = {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = null,
-                    modifier = Modifier.clearAndSetSemantics {}
-                )
-            },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
     }

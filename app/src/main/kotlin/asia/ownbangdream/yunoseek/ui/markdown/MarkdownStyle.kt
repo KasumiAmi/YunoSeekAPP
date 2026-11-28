@@ -8,8 +8,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * Markdown rendering style configuration.
- * Derived from MaterialTheme colors, aligned with RN ConversationView CSS.
+ * Markdown rendering style configuration derived from Material 3 theme color and typography roles.
  */
 data class MarkdownStyle(
     val textColor: Color,
@@ -23,36 +22,41 @@ data class MarkdownStyle(
     val linkColor: Color,
     val tableBorderColor: Color,
     val tableHeaderBackground: Color,
-    val fontSize: TextUnit = 15.sp,
-    val lineHeight: TextUnit = 23.sp,
+    val fontSize: TextUnit = 16.sp,
+    val lineHeight: TextUnit = 24.sp,
     val codeFontSize: TextUnit = 13.sp,
-    val h1Size: TextUnit = 22.sp,
-    val h2Size: TextUnit = 19.sp,
-    val h3Size: TextUnit = 17.sp,
-    val h4Size: TextUnit = 15.sp,
+    val h1Size: TextUnit = 24.sp,
+    val h2Size: TextUnit = 20.sp,
+    val h3Size: TextUnit = 18.sp,
+    val h4Size: TextUnit = 16.sp,
 )
 
 @Composable
 @ReadOnlyComposable
 fun rememberMarkdownStyle(): MarkdownStyle {
     val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.surface.luminance() < 0.5f
+    val typography = MaterialTheme.typography
     return MarkdownStyle(
         textColor = scheme.onSurface,
         mutedColor = scheme.onSurfaceVariant,
         brandColor = scheme.primary,
-        codeBackground = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f),
+        codeBackground = scheme.surfaceContainerHighest,
         codeBlockBackground = Color(0xFF1E1E2E),
         codeBlockTextColor = Color(0xFFCDD6F4),
-        quoteBorderColor = Color.Gray.copy(alpha = 0.2f),
-        quoteBackground = Color.Gray.copy(alpha = 0.05f),
+        quoteBorderColor = scheme.primary.copy(alpha = 0.45f),
+        quoteBackground = scheme.surfaceContainerLow,
         linkColor = scheme.primary,
-        tableBorderColor = scheme.outline,
-        tableHeaderBackground = Color.Gray.copy(alpha = 0.06f),
+        tableBorderColor = scheme.outlineVariant,
+        tableHeaderBackground = scheme.surfaceContainerHigh,
+        fontSize = typography.bodyLarge.fontSize,
+        lineHeight = typography.bodyLarge.lineHeight,
+        codeFontSize = 13.sp,
+        h1Size = typography.headlineSmall.fontSize,
+        h2Size = typography.titleLarge.fontSize,
+        h3Size = typography.titleMedium.fontSize,
+        h4Size = typography.titleSmall.fontSize,
     )
 }
-
-private fun Color.luminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
 
 /** Test-only default style. */
 fun defaultTestStyle(): MarkdownStyle = MarkdownStyle(

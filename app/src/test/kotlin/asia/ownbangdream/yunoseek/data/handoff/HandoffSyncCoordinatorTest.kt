@@ -1,6 +1,6 @@
 package asia.ownbangdream.yunoseek.data.handoff
 
-import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.SyncRepository
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -13,7 +13,7 @@ class HandoffSyncCoordinatorTest {
 
     @Test
     fun `blank token does not start a sync`() = runTest {
-        val repository: ChatRepository = mock()
+        val repository: SyncRepository = mock()
 
         HandoffSyncCoordinator(repository).syncIfReady(" ")
 
@@ -22,7 +22,7 @@ class HandoffSyncCoordinatorTest {
 
     @Test
     fun `valid token syncs the current native snapshot`() = runTest {
-        val repository: ChatRepository = mock()
+        val repository: SyncRepository = mock()
 
         HandoffSyncCoordinator(repository).syncIfReady("SAJ49-MT2XN")
 

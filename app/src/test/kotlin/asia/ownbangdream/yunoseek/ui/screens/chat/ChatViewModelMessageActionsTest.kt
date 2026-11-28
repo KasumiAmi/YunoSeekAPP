@@ -25,10 +25,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -70,7 +70,14 @@ class ChatViewModelMessageActionsTest {
             verify(repository).getMessagesForRetry("conv-1", assistant.id)
             verify(repository, never()).createMessage(any(), any(), any())
             verify(repository).updateMessageStreaming(assistant.id, true)
-            verify(repository, atLeast(1)).setMessageContent(assistant.id, "New answer")
+            verify(repository).finalizeMessage(
+                id = eq(assistant.id),
+                content = eq("New answer"),
+                reasoning = eq(null),
+                searchResults = eq(null),
+                usageJson = eq(null),
+                isStreaming = eq(false)
+            )
             verify(repository).updateMessageStreaming(assistant.id, false)
 
             val request = argumentCaptor<ChatRequestDto>()

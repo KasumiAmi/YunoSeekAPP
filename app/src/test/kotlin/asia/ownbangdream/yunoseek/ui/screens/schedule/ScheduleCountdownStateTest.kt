@@ -52,4 +52,17 @@ class ScheduleCountdownStateTest {
         assertThat(state.remainingMs).isEqualTo(6 * 24 * 60 * 60 * 1000L + 23 * 60 * 60 * 1000L + 35 * 60 * 1000L)
         assertThat(state.episodeNumber).isEqualTo(9)
     }
+
+    @Test
+    fun `finished seriesStatus returns FINISHED phase`() {
+        val finishedSchedule = schedule.copy(seriesStatus = "finished")
+        val state = scheduleCountdownStateAt(
+            Instant.parse("2026-08-06T13:30:00Z").toEpochMilli(),
+            finishedSchedule
+        )
+
+        assertThat(state.phase).isEqualTo(ScheduleCountdownPhase.FINISHED)
+        assertThat(state.remainingMs).isZero()
+        assertThat(state.episodeNumber).isEqualTo(9)
+    }
 }

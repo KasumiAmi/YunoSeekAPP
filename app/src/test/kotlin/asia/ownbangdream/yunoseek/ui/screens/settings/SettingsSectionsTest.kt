@@ -9,7 +9,7 @@ class SettingsSectionsTest {
     fun `appearance section contains only visual preferences`() {
         assertThat(settingsSectionFor(SettingsPreference.THEME))
             .isEqualTo(SettingsSection.APPEARANCE)
-        assertThat(settingsSectionFor(SettingsPreference.LIQUID_GLASS))
+        assertThat(settingsSectionFor(SettingsPreference.DYNAMIC_COLOR))
             .isEqualTo(SettingsSection.APPEARANCE)
         assertThat(settingsSectionFor(SettingsPreference.LANGUAGE))
             .isNotEqualTo(SettingsSection.APPEARANCE)

@@ -47,6 +47,7 @@ class SettingsRepositoryTest {
         assertThat(settings.handoffDeletedConversations).isEmpty()
         assertThat(settings.announcementSeen).isNull()
         assertThat(settings.firstLaunch).isTrue()
+        assertThat(settings.dynamicColorEnabled).isFalse()
         assertThat(settings.skippedApkVersionCode).isNull()
     }
 
@@ -131,5 +132,13 @@ class SettingsRepositoryTest {
 
         repo.setSkippedApkVersionCode(null)
         assertThat(repo.settingsFlow.first().skippedApkVersionCode).isNull()
+    }
+
+    @Test
+    fun `setDynamicColorEnabled persists and emits new value`(): Unit = runTest {
+        repo.setDynamicColorEnabled(true)
+        assertThat(repo.settingsFlow.first().dynamicColorEnabled).isTrue()
+        repo.setDynamicColorEnabled(false)
+        assertThat(repo.settingsFlow.first().dynamicColorEnabled).isFalse()
     }
 }

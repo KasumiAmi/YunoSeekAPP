@@ -4,14 +4,17 @@ import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageVersionDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import java.time.Instant
+import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class HandoffVersionConverterTest {
 
     @Test
-    fun `message versions round trip through handoff payload`() {
+    fun `message versions round trip through handoff payload`() = runTest {
         val conversation = ConversationEntity(
             id = "conversation-1",
             title = "Versions",
@@ -33,7 +36,8 @@ class HandoffVersionConverterTest {
             isStreaming = false,
             searchResults = "second search",
             currentVersion = 1,
-            versionCount = 2
+            versionCount = 2,
+            usageJson = """{"totalTokens":42}"""
         )
         val version = MessageVersionEntity(
             id = "assistant-1-v0",
@@ -41,7 +45,8 @@ class HandoffVersionConverterTest {
             versionIndex = 0,
             content = "first answer",
             reasoning = "first reasoning",
-            searchResults = "first search"
+            searchResults = "first search",
+            usageJson = """{"totalTokens":21}"""
         )
 
         val payload = HandoffConverter.toPayload(
@@ -55,11 +60,12 @@ class HandoffVersionConverterTest {
         assertThat(payloadMessage.currentVersion).isEqualTo(1)
         assertThat(payloadMessage.versionCount).isEqualTo(2)
         assertThat(payloadMessage.versions).containsExactly(
-            HandoffMessageVersion(
+            HandoffMessageVersionDto(
                 versionIndex = 0,
                 content = "first answer",
                 reasoning = "first reasoning",
-                searchResults = "first search"
+                searchResults = "first search",
+                usage = HandoffPayloadDto.json.parseToJsonElement("""{"totalTokens":21}""")
             )
         )
 
@@ -72,8 +78,8 @@ class HandoffVersionConverterTest {
 
     @Test
     fun `missing version fields use single-version compatibility defaults`() {
-        val payload = HandoffPayload.json.decodeFromString(
-            HandoffPayload.serializer(),
+        val payload = HandoffPayloadDto.json.decodeFromString(
+            HandoffPayloadDto.serializer(),
             """
             {"conversations":[{"id":"c1","title":"Old","profileKey":"yuno","createdAt":1,"updatedAt":2,"pinned":false,"archivedAt":null,"lastMessagePreview":null,"tokenCount":0,"messages":[{"id":"m1","role":"ASSISTANT","content":"old","reasoning":null,"createdAt":3,"isStreaming":false,"searchResults":null,"attachments":[]}]}]}
             """.trimIndent()

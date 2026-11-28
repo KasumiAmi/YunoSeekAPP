@@ -1,10 +1,10 @@
 package asia.ownbangdream.yunoseek.data.notification
 
 import asia.ownbangdream.yunoseek.data.remote.dto.AnimeScheduleDto
+import asia.ownbangdream.yunoseek.i18n.Locale
+import asia.ownbangdream.yunoseek.ui.screens.chat.broadcastStateAt
 import asia.ownbangdream.yunoseek.ui.screens.schedule.ScheduleCountdownPhase
 import asia.ownbangdream.yunoseek.ui.screens.schedule.scheduleCountdownStateAt
-import asia.ownbangdream.yunoseek.ui.screens.chat.broadcastStateAt
-import asia.ownbangdream.yunoseek.i18n.Locale
 
 private const val broadcastDurationMs = 24 * 60 * 1000L
 private const val weekMs = 7 * 24 * 60 * 60 * 1000L
@@ -24,7 +24,9 @@ fun nextScheduleNotificationPlan(
     profileKey: String,
     locale: Locale
 ): ScheduleNotificationPlan? {
+    if (schedule.isFinished()) return null
     val current = scheduleCountdownStateAt(nowMs, schedule)
+    if (current.phase == ScheduleCountdownPhase.FINISHED) return null
     val sampleAt = if (current.phase == ScheduleCountdownPhase.LIVE) {
         nowMs + broadcastDurationMs + 1L
     } else {

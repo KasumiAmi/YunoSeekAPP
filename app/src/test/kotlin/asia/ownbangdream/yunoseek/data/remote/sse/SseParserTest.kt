@@ -65,7 +65,6 @@ class SseParserTest {
 
     @Test
     fun `detects open think tag and emits ReasoningDelta for content after tag`() {
-        // content 包含 <think> 前缀，之后内容应作为 reasoning
         val chunk = """
             data: {"choices":[{"delta":{"content":"<think>reasoning here"}}]}
 
@@ -79,9 +78,7 @@ class SseParserTest {
 
     @Test
     fun `detects closing think tag and emits Delta for content after tag`() {
-        // 先进入 think 模式
         parser.parse("data: {\"choices\":[{\"delta\":{\"content\":\"<think>abc\"}}]}\n\n")
-        // 然后退出 think 模式
         val chunk = """
             data: {"choices":[{"delta":{"content":"</think>final answer"}}]}
 
@@ -95,17 +92,14 @@ class SseParserTest {
 
     @Test
     fun `buffers incomplete open think tag across chunks`() {
-        // 第一个 chunk 以 "<thi" 结尾（不完整标签）
         val chunk1 = """
             data: {"choices":[{"delta":{"content":"pre<thi"}}]}
 
         """.trimIndent() + "\n"
         val events1 = parser.parse(chunk1)
-        // "pre" 部分应作为 Delta 发出，"<thi" 缓冲
         assertThat(events1).hasSize(1)
         assertThat((events1[0] as SseEvent.Delta).content).isEqualTo("pre")
 
-        // 第二个 chunk 继续完整标签
         val chunk2 = """
             data: {"choices":[{"delta":{"content":"nk>reasoning"}}]}
 
@@ -118,19 +112,15 @@ class SseParserTest {
 
     @Test
     fun `buffers incomplete close think tag across chunks`() {
-        // 进入 think 模式
         parser.parse("data: {\"choices\":[{\"delta\":{\"content\":\"<think>abc\"}}]}\n\n")
 
-        // chunk 以 "</thin" 结尾
         val chunk1 = """
             data: {"choices":[{"delta":{"content":"</thin"}}]}
 
         """.trimIndent() + "\n"
         val events1 = parser.parse(chunk1)
-        // 没有 event 发出（buffer 不完整）
         assertThat(events1).isEmpty()
 
-        // 下一个 chunk 完成标签
         val chunk2 = """
             data: {"choices":[{"delta":{"content":"k>final"}}]}
 
@@ -184,11 +174,8 @@ class SseParserTest {
 
     @Test
     fun `reset clears state for new stream`() {
-        // 进入 think 模式
         parser.parse("data: {\"choices\":[{\"delta\":{\"content\":\"<think>abc\"}}]}\n\n")
-        // reset
         parser.reset()
-        // 之后的内容应作为 Delta（不在 think 模式）
         val chunk = """
             data: {"choices":[{"delta":{"content":"normal"}}]}
 
@@ -211,7 +198,6 @@ class SseParserTest {
 
     @Test
     fun `multiple deltas in single data line are not split`() {
-        // 一个 SSE event 的 data 可能多行，但这里测试单个 data 行
         val chunk = """
             data: {"choices":[{"delta":{"content":"hello world"}}]}
 
@@ -223,12 +209,10 @@ class SseParserTest {
 
     @Test
     fun `partial chunk without terminating blank line buffers event`() {
-        // 没有 \n\n 结束，应不发出 event
         val chunk = "data: {\"choices\":[{\"delta\":{\"content\":\"X\"}}]}"
         val events = parser.parse(chunk)
         assertThat(events).isEmpty()
 
-        // 补上 \n\n 后才发出
         val events2 = parser.parse("\n\n")
         assertThat(events2).hasSize(1)
         assertThat((events2[0] as SseEvent.Delta).content).isEqualTo("X")
@@ -267,5 +251,24 @@ class SseParserTest {
             SseEvent.Usage(totalTokens = 19),
             SseEvent.Delta("hi")
         )
+    }
+
+    @Test
+    fun `parses yuno-usage named event into TurnUsage`() {
+        val chunk = "event: yuno-usage\n" +
+            "data: {\"period\":\"peak\",\"timestampMs\":1785000000000,\"contextWindow\":1000000,\"contextPercent\":12," +
+            "\"ratesCnyPerMillion\":{\"cachedInput\":0.3,\"uncachedInput\":2.0,\"output\":3.0}," +
+            "\"cachedInputTokens\":100,\"uncachedInputTokens\":200,\"outputTokens\":50,\"totalTokens\":350," +
+            "\"cachedInputCostCny\":0.00003,\"uncachedInputCostCny\":0.0004,\"outputCostCny\":0.00015,\"totalCostCny\":0.00058}\n\n"
+
+        val events = parser.parse(chunk)
+
+        assertThat(events).hasSize(2)
+        val usage = events[0] as SseEvent.TurnUsage
+        assertThat(usage.breakdown.period).isEqualTo("peak")
+        assertThat(usage.breakdown.totalTokens).isEqualTo(350L)
+        assertThat(usage.breakdown.contextPercent).isEqualTo(12)
+        assertThat(usage.breakdown.totalCostCny).isEqualTo(0.00058)
+        assertThat(events[1]).isEqualTo(SseEvent.Usage(350L))
     }
 }

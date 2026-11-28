@@ -2,7 +2,7 @@ package asia.ownbangdream.yunoseek.data.handoff
 
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
-import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.SyncRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -19,23 +19,23 @@ class HandoffBootstrapTest {
         whenever(settings.settingsFlow).thenReturn(
             MutableStateFlow(Settings(handoffToken = "existing"))
         )
-        val chatRepository: ChatRepository = mock()
+        val syncRepository: SyncRepository = mock()
 
-        HandoffBootstrap(settings, chatRepository).ensureToken()
+        HandoffBootstrap(settings, syncRepository).ensureToken()
 
-        verify(chatRepository, never()).createHandoffToken()
+        verify(syncRepository, never()).createHandoffToken()
     }
 
     @Test
     fun missingTokenIsCreatedAndPersisted() = runTest {
         val settings: SettingsRepository = mock()
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
-        val chatRepository: ChatRepository = mock()
-        whenever(chatRepository.createHandoffToken()).thenReturn("new-token")
+        val syncRepository: SyncRepository = mock()
+        whenever(syncRepository.createHandoffToken()).thenReturn("new-token")
 
-        HandoffBootstrap(settings, chatRepository).ensureToken()
+        HandoffBootstrap(settings, syncRepository).ensureToken()
 
-        verify(chatRepository).setHandoffToken("new-token")
+        verify(syncRepository).setHandoffToken("new-token")
         verify(settings).setHandoffToken("new-token")
     }
 
@@ -43,10 +43,10 @@ class HandoffBootstrapTest {
     fun creationFailureDoesNotEscapeBootstrap() = runTest {
         val settings: SettingsRepository = mock()
         whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings()))
-        val chatRepository: ChatRepository = mock()
-        whenever(chatRepository.createHandoffToken()).thenThrow(IllegalStateException("offline"))
+        val syncRepository: SyncRepository = mock()
+        whenever(syncRepository.createHandoffToken()).thenThrow(IllegalStateException("offline"))
 
-        HandoffBootstrap(settings, chatRepository).ensureToken()
+        HandoffBootstrap(settings, syncRepository).ensureToken()
 
         verify(settings, never()).setHandoffToken(org.mockito.kotlin.any())
     }

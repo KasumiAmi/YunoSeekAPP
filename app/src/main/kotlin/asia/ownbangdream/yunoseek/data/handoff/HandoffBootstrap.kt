@@ -1,7 +1,7 @@
 package asia.ownbangdream.yunoseek.data.handoff
 
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
-import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.SyncRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.first
 @Singleton
 class HandoffBootstrap @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val chatRepository: ChatRepository
+    private val syncRepository: SyncRepository
 ) {
 
     suspend fun ensureToken() {
@@ -18,8 +18,8 @@ class HandoffBootstrap @Inject constructor(
         if (!current.isNullOrBlank()) return
 
         try {
-            val token = chatRepository.createHandoffToken()
-            chatRepository.setHandoffToken(token)
+            val token = syncRepository.createHandoffToken()
+            syncRepository.setHandoffToken(token)
             settingsRepository.setHandoffToken(token)
         } catch (e: CancellationException) {
             throw e

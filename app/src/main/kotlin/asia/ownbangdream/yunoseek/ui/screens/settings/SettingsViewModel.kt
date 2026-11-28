@@ -6,17 +6,19 @@ import asia.ownbangdream.yunoseek.data.auth.AuthProviderLaunch
 import asia.ownbangdream.yunoseek.data.auth.AuthSession
 import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
 import asia.ownbangdream.yunoseek.data.datastore.Settings
+import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.remote.api.AuthApi
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthProviderDto
-import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
-import asia.ownbangdream.yunoseek.data.repository.ModelUsageRepository
+import asia.ownbangdream.yunoseek.data.repository.ModelHealthRepository
 import asia.ownbangdream.yunoseek.data.repository.ModelUsageState
+import asia.ownbangdream.yunoseek.data.repository.SyncRepository
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,16 +26,17 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
-    private val modelUsageRepository: ModelUsageRepository? = null,
+    private val modelHealthRepository: ModelHealthRepository? = null,
     private val authSessionRepository: AuthSessionRepository? = null,
-    private val authApi: AuthApi? = null
+    private val authApi: AuthApi? = null,
+    private val syncRepository: SyncRepository? = null
 ) : ViewModel() {
 
     val state: StateFlow<Settings> = repo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
 
-    val modelUsage: StateFlow<ModelUsageState> = modelUsageRepository?.state
-        ?: kotlinx.coroutines.flow.MutableStateFlow(ModelUsageState())
+    val modelUsage: StateFlow<ModelUsageState> = modelHealthRepository?.state
+        ?: MutableStateFlow(ModelUsageState())
 
     val authSession: StateFlow<AuthSession?> = authSessionRepository?.session
         ?.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -45,8 +48,15 @@ class SettingsViewModel @Inject constructor(
     val authError: StateFlow<String?> = authSessionRepository?.lastError
         ?: MutableStateFlow(null)
 
+    private val _claimStatus = MutableStateFlow<String?>(null)
+    val claimStatus: StateFlow<String?> = _claimStatus
+
     fun refreshModelUsage() = viewModelScope.launch {
-        modelUsageRepository?.refresh()
+        modelHealthRepository?.refresh()
+    }
+
+    fun measureLatency() = viewModelScope.launch {
+        modelHealthRepository?.measureRttMs()
     }
 
     fun cycleThemeMode() = viewModelScope.launch {
@@ -76,8 +86,12 @@ class SettingsViewModel @Inject constructor(
         repo.setLocale(locale)
     }
 
-    fun toggleLiquidGlass() = viewModelScope.launch {
-        repo.setLiquidGlassEnabled(!state.value.liquidGlassEnabled)
+    fun setDynamicColorEnabled(enabled: Boolean) = viewModelScope.launch {
+        repo.setDynamicColorEnabled(enabled)
+    }
+
+    fun toggleDynamicColor() = viewModelScope.launch {
+        repo.setDynamicColorEnabled(!state.value.dynamicColorEnabled)
     }
 
     fun refreshAuth() = viewModelScope.launch {
@@ -105,6 +119,25 @@ class SettingsViewModel @Inject constructor(
                 authSessionRepository?.setError("登录状态刷新失败，可重试。")
             }
         }
+    }
+
+    fun claimHandoffToken(token: String) = viewModelScope.launch {
+        val api = authApi ?: return@launch
+        val sync = syncRepository ?: return@launch
+        if (authSession.value == null || token.isBlank()) return@launch
+        _claimStatus.value = "syncing"
+        try {
+            sync.claimHandoff(api, token)
+            _claimStatus.value = "success"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            _claimStatus.value = "error:${e.message ?: "failed"}"
+        }
+    }
+
+    fun clearClaimStatus() {
+        _claimStatus.value = null
     }
 
     fun authLoginUrl(providerId: String): String? =

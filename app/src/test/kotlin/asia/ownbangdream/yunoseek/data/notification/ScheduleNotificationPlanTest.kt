@@ -48,4 +48,16 @@ class ScheduleNotificationPlanTest {
         assertThat(next.targetAtMs - plan.targetAtMs).isEqualTo(7 * 24 * 60 * 60 * 1000L)
         assertThat(next.episodeNumber).isEqualTo(9)
     }
+
+    @Test
+    fun `finished schedule does not schedule notifications`() {
+        val plan = nextScheduleNotificationPlan(
+            nowMs = Instant.parse("2026-08-06T13:30:00Z").toEpochMilli(),
+            schedule = schedule.copy(seriesStatus = "finished"),
+            profileKey = "yuno",
+            locale = Locale.ZH_CN
+        )
+
+        assertThat(plan).isNull()
+    }
 }

@@ -7,7 +7,8 @@ import java.time.ZoneId
 
 enum class ScheduleCountdownPhase {
     COUNTDOWN,
-    LIVE
+    LIVE,
+    FINISHED
 }
 
 data class ScheduleCountdownState(
@@ -24,6 +25,14 @@ fun scheduleCountdownStateAt(
     epochMs: Long,
     schedule: AnimeScheduleDto
 ): ScheduleCountdownState {
+    if (schedule.isFinished()) {
+        return ScheduleCountdownState(
+            phase = ScheduleCountdownPhase.FINISHED,
+            remainingMs = 0L,
+            episodeNumber = schedule.episodes.maxOfOrNull { it.number }
+        )
+    }
+
     val broadcast = broadcastStateAt(epochMs)
     val premiereAt = schedule.premiereDate
         ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }

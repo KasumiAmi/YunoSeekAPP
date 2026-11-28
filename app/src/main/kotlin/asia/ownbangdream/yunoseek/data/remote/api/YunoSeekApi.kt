@@ -14,15 +14,13 @@ import asia.ownbangdream.yunoseek.data.remote.dto.ServerConfigDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeResponseDto
 import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
-import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
-/**
- * YunoSeek Retrofit API（spec 6.1）。
- */
 interface YunoSeekApi {
 
     @GET("api/config")
@@ -31,6 +29,10 @@ interface YunoSeekApi {
     @GET("api/model-health")
     suspend fun getModelHealth(): ModelHealthDto
 
+    @GET("api/connection-ping")
+    suspend fun connectionPing(): Response<Unit>
+
+    @Streaming
     @POST("api/chat")
     suspend fun chatStream(@Body request: ChatRequestDto): ResponseBody
 

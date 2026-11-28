@@ -5,13 +5,22 @@ import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +31,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.i18n.t
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal fun codeBlockClipData(language: String?, code: String): ClipData {
     val label = language?.trim().takeUnless { it.isNullOrEmpty() } ?: "code"
@@ -37,13 +48,25 @@ fun CodeBlock(
 ) {
     val context = LocalContext.current
     val copiedText = t("copied")
+    val cached = MarkdownCache.getCachedHighlight(code, language)
+    val highlighted by produceState(
+        initialValue = cached ?: AnnotatedString(code),
+        key1 = code,
+        key2 = language
+    ) {
+        if (cached == null) {
+            value = withContext(Dispatchers.Default) {
+                MarkdownCache.getOrHighlight(code, language)
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(style.codeBlockBackground)
     ) {
-        // Header: language label + copy button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -52,8 +75,11 @@ fun CodeBlock(
         ) {
             Text(
                 text = language ?: "text",
-                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-                    color = style.codeBlockTextColor.copy(alpha = 0.6f)),
+                style = TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    color = style.codeBlockTextColor.copy(alpha = 0.6f)
+                ),
                 modifier = Modifier.weight(1f)
             )
             IconButton(
@@ -64,21 +90,20 @@ fun CodeBlock(
                 },
                 modifier = Modifier.size(24.dp)
             ) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = "Copy",
+                Icon(
+                    Icons.Filled.ContentCopy,
+                    contentDescription = "Copy",
                     tint = style.codeBlockTextColor.copy(alpha = 0.6f),
-                    modifier = Modifier.size(14.dp))
+                    modifier = Modifier.size(14.dp)
+                )
             }
         }
-        // Code content
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(12.dp)
         ) {
-            val highlighted = remember(code, language) {
-                Prism4jHighlighter.highlight(code, language)
-            }
             Text(
                 text = highlighted,
                 style = TextStyle(

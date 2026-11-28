@@ -2,13 +2,16 @@
 package asia.ownbangdream.yunoseek
 
 import android.app.Application
+import asia.ownbangdream.yunoseek.ui.markdown.MarkdownCache
+import asia.ownbangdream.yunoseek.ui.markdown.MathWebViewPool
 import dagger.hilt.android.HiltAndroidApp
 
-/**
- * YunoSeek Application 入口。
- *
- * @HiltAndroidApp 触发 Hilt 代码生成，创建依赖注入容器。
- * 后续 Phase 5.2 会在此时初始化 Room / DataStore / i18n。
- */
 @HiltAndroidApp
-class YunoSeekApp : Application()
+class YunoSeekApp : Application() {
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        MarkdownCache.clear()
+        MathWebViewPool.clear()
+    }
+}

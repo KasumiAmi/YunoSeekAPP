@@ -53,3 +53,14 @@ data class AuthSnapshotRequestDto(
 data class AuthSnapshotResponseDto(
     @SerialName("snapshot") val snapshot: JsonObject? = null
 )
+
+@Serializable
+data class AuthHandoffClaimRequestDto(
+    @SerialName("token") val token: String
+)
+
+@Serializable
+data class AuthHandoffClaimResponseDto(
+    @SerialName("token") val token: String = "",
+    @SerialName("snapshot") val snapshot: JsonObject? = null
+)

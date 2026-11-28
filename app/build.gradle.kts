@@ -27,8 +27,8 @@ android {
         applicationId = "asia.ownbangdream.yunoseek"
         minSdk = 29
         targetSdk = 37
-        versionCode = 10
-        versionName = "2.0.1_0809"
+        versionCode = 12
+        versionName = "2.1.0_1128"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -71,7 +71,9 @@ android {
     }
 
     kotlin {
-        jvmToolchain(17)
+        compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
     }
 
     buildFeatures {
@@ -141,8 +143,6 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 
     // --- UI Extensions ---
-    implementation(libs.chrisbanes.haze)
-    implementation(libs.miuix.blur)
     implementation(libs.commonmark)
     implementation(libs.commonmark.ext.gfm.tables)
     implementation(libs.prism4j)

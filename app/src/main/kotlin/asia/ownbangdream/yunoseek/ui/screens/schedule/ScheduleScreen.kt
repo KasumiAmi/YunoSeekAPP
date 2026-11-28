@@ -231,6 +231,7 @@ private fun ScheduleCountdownCard(
     episode: Episode?,
     isJa: Boolean
 ) {
+    val isFinished = state.phase == ScheduleCountdownPhase.FINISHED
     val isLive = state.phase == ScheduleCountdownPhase.LIVE
     val episodeTitle = episode?.let {
         if (isJa) it.titleJa ?: it.titleZh else it.titleZh ?: it.titleJa
@@ -244,13 +245,28 @@ private fun ScheduleCountdownCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isLive) {
-                MaterialTheme.colorScheme.primaryContainer
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                MaterialTheme.colorScheme.surfaceContainerLow
             }
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            if (isFinished) {
+                Text(
+                    text = t("scheduleFinished"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = t("scheduleFinishedDesc"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                return@Column
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -325,9 +341,9 @@ private fun EpisodeRow(episode: Episode, isJa: Boolean) {
             ) {
                 if (hasDetails) expanded = !expanded
             },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

@@ -1,18 +1,7 @@
 package asia.ownbangdream.yunoseek.ui.screens.chat
 
-import android.os.Build
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,21 +15,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,15 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -71,10 +59,12 @@ import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
+import asia.ownbangdream.yunoseek.data.remote.dto.TurnUsageBreakdownDto
 import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.ui.markdown.MarkdownRenderer
+import asia.ownbangdream.yunoseek.ui.markdown.rememberMarkdownStyle
 import asia.ownbangdream.yunoseek.ui.profile.Profile
-import asia.ownbangdream.yunoseek.ui.theme.AnimationSpecs
+import asia.ownbangdream.yunoseek.ui.theme.LocalAppIsDark
 import coil.compose.AsyncImage
 import java.time.Instant
 import java.time.ZoneId
@@ -126,59 +116,48 @@ fun ConversationList(
     val maxWidth = screenWidth * 0.78f
     val brandColor = profile?.themeColorCompose ?: MaterialTheme.colorScheme.primary
     val avatarUrl = profile?.avatar
+    var selectedTurnUsage by remember { mutableStateOf<TurnUsageBreakdownDto?>(null) }
 
-    // Only auto-scroll when the user is already near the bottom (not reading history)
-    val shouldAutoScroll = remember {
+    val isPinnedToBottom by remember {
         derivedStateOf {
-            val lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            lastVisibleIndex >= messages.size - 2
+            if (listState.isScrollInProgress && listState.canScrollForward) {
+                false
+            } else {
+                val layoutInfo = listState.layoutInfo
+                val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                lastVisibleIndex >= messages.size - 2
+            }
         }
     }
 
-    // Auto-scroll to bottom when new messages arrive or streaming content grows
     val lastMessageContentLength = messages.lastOrNull()?.message?.content?.length ?: 0
     LaunchedEffect(messages.size, isStreaming, lastMessageContentLength) {
-        if (messages.isNotEmpty() && shouldAutoScroll.value) {
-            listState.animateScrollToItem(messages.size - 1)
+        if (messages.isNotEmpty() && isPinnedToBottom && !listState.isScrollInProgress) {
+            if (isStreaming) {
+                listState.scrollToItem(messages.size - 1)
+            } else {
+                listState.animateScrollToItem(messages.size - 1)
+            }
         }
     }
 
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        // RN: messages have 14dp horizontal padding from screen edge, 4dp vertical margin
-        // bottomPadding: 让最后一条消息能滚到 Composer overlay 上方完整可见，消息列表本身延伸到 Composer 下方（透过液态玻璃可见）
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = topPadding + 4.dp, bottom = bottomPadding + 4.dp),
+        contentPadding = PaddingValues(
+            start = 14.dp,
+            end = 14.dp,
+            top = topPadding + 4.dp,
+            bottom = bottomPadding + 4.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        itemsIndexed(messages, key = { _, m -> m.message.id }) { index, messageWithAttachments ->
+        items(
+            items = messages,
+            key = { it.message.id },
+            contentType = { it.message.role }
+        ) { messageWithAttachments ->
             val message = messageWithAttachments.message
-            // flyAndBlur entrance: opacity 0→1, translateY 12px→0, blur 4px→0
-            val progress = remember(message.id) { Animatable(0f) }
-            LaunchedEffect(message.id) {
-                progress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = 480,
-                        delayMillis = AnimationSpecs.flyAndBlurDelay(index),
-                        easing = CubicBezierEasing(0.07f, 0.85f, 0.4f, 1f)
-                    )
-                )
-            }
-            val p = progress.value
-            val animModifier = Modifier
-                .graphicsLayer {
-                    alpha = p
-                    translationY = (1f - p) * 12f
-                }
-                .then(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && p < 1f) {
-                        Modifier.blur(((1f - p) * 4f).dp)
-                    } else {
-                        Modifier
-                    }
-                )
-
             MessageBubble(
                 message = message,
                 attachments = messageWithAttachments.attachments,
@@ -186,16 +165,16 @@ fun ConversationList(
                 brandColor = brandColor,
                 avatarUrl = avatarUrl,
                 reasoningEnabled = reasoningEnabled,
-                modifier = animModifier,
                 onCopy = onCopy,
                 onEdit = onEdit,
                 onRetry = onRetry,
-                onSwitchVersion = onSwitchVersion
+                onSwitchVersion = onSwitchVersion,
+                onShowUsage = { breakdown -> selectedTurnUsage = breakdown }
             )
         }
 
         if (isStreaming && messages.lastOrNull()?.message?.role == MessageRole.USER) {
-            item(key = "thinking-indicator") {
+            item(key = "thinking-indicator", contentType = "indicator") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -208,6 +187,13 @@ fun ConversationList(
                 }
             }
         }
+    }
+
+    selectedTurnUsage?.let { usage ->
+        TurnUsageSheet(
+            breakdown = usage,
+            onDismiss = { selectedTurnUsage = null }
+        )
     }
 }
 
@@ -223,41 +209,48 @@ private fun MessageBubble(
     onCopy: (String) -> Unit,
     onEdit: (MessageWithAttachments) -> Unit,
     onRetry: (String) -> Unit,
-    onSwitchVersion: (String, Int) -> Unit
+    onSwitchVersion: (String, Int) -> Unit,
+    onShowUsage: (TurnUsageBreakdownDto) -> Unit
 ) {
     val isUser = message.role == MessageRole.USER
-    val onSurface = MaterialTheme.colorScheme.onSurface
     val actionState = messageActionState(message)
+    val parsedUsage = remember(message.usageJson) {
+        parseTurnUsageBreakdown(message.usageJson)
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (isUser) {
-            // User: right-aligned column, brand-tinted bubble, asymmetric border radius
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.End
             ) {
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = maxWidth)
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 18.dp,
-                                topEnd = 18.dp,
-                                bottomEnd = 18.dp,
-                                bottomStart = 6.dp
-                            )
-                        )
-                        .background(brandColor.copy(alpha = 0.14f))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                val bubbleStyle = rememberMarkdownStyle().copy(
+                    textColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Surface(
+                    modifier = Modifier.widthIn(max = maxWidth),
+                    shape = RoundedCornerShape(
+                        topStart = 20.dp,
+                        topEnd = 20.dp,
+                        bottomEnd = 6.dp,
+                        bottomStart = 20.dp
+                    ),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         MessageAttachmentRow(attachments)
                         if (message.content.isBlank() && message.isStreaming) {
-                            StreamingSpinner(brandColor)
+                            StreamingSpinner(MaterialTheme.colorScheme.onPrimaryContainer)
                         } else if (message.content.isNotBlank()) {
                             MarkdownRenderer(
                                 content = message.content,
-                                modifier = Modifier.fillMaxWidth()
+                                style = bubbleStyle,
+                                modifier = Modifier.fillMaxWidth(),
+                                isStreaming = message.isStreaming
                             )
                         }
                     }
@@ -268,16 +261,17 @@ private fun MessageBubble(
                         MessageActionButtons(
                             message = message,
                             actionState = actionState,
+                            hasUsage = false,
                             onCopy = onCopy,
                             onEdit = { onEdit(MessageWithAttachments(message, attachments)) },
                             onRetry = onRetry,
-                            onSwitchVersion = onSwitchVersion
+                            onSwitchVersion = onSwitchVersion,
+                            onShowUsage = {}
                         )
                     }
                 }
             }
         } else {
-            // Assistant: Row with avatar + transparent content directly on page background
             Row(verticalAlignment = Alignment.Top) {
                 AssistantAvatar(avatarUrl)
                 Spacer(Modifier.width(8.dp))
@@ -295,7 +289,8 @@ private fun MessageBubble(
                     } else {
                         MarkdownRenderer(
                             content = message.content,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            isStreaming = message.isStreaming
                         )
                     }
                     SearchResultsCard(
@@ -308,10 +303,12 @@ private fun MessageBubble(
                             MessageActionButtons(
                                 message = message,
                                 actionState = actionState,
+                                hasUsage = parsedUsage != null,
                                 onCopy = onCopy,
                                 onEdit = { onEdit(MessageWithAttachments(message, attachments)) },
                                 onRetry = onRetry,
-                                onSwitchVersion = onSwitchVersion
+                                onSwitchVersion = onSwitchVersion,
+                                onShowUsage = { parsedUsage?.let(onShowUsage) }
                             )
                         }
                     }
@@ -325,10 +322,12 @@ private fun MessageBubble(
 private fun MessageActionButtons(
     message: MessageEntity,
     actionState: MessageActionState,
+    hasUsage: Boolean,
     onCopy: (String) -> Unit,
     onEdit: () -> Unit,
     onRetry: (String) -> Unit,
-    onSwitchVersion: (String, Int) -> Unit
+    onSwitchVersion: (String, Int) -> Unit,
+    onShowUsage: () -> Unit
 ) {
     val actionTint = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -369,6 +368,19 @@ private fun MessageActionButtons(
                     tint = actionTint,
                     modifier = Modifier.size(16.dp)
                 )
+            }
+            if (hasUsage) {
+                IconButton(
+                    onClick = onShowUsage,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        contentDescription = t("turnUsageTitle"),
+                        tint = actionTint,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
             actionState.versionLabel?.let { label ->
                 IconButton(
@@ -422,6 +434,7 @@ private fun MessageAttachmentRow(attachments: List<AttachmentEntity>) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         imageAttachments.forEach { attachment ->
             AttachmentImage(
+                localPath = attachment.localPath,
                 base64String = attachment.base64String,
                 contentDescription = attachment.fileName,
                 contentScale = ContentScale.Crop,
@@ -435,8 +448,7 @@ private fun MessageAttachmentRow(attachments: List<AttachmentEntity>) {
 
 @Composable
 private fun AssistantAvatar(avatarUrl: String?, size: Dp = 32.dp) {
-    // RN: dark = Color(0x14FFFFFF), light = Color(0x14000000) placeholder behind avatar
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalAppIsDark.current
     val placeholderColor = if (isDark) Color(0x14FFFFFF) else Color(0x14000000)
     if (avatarUrl != null) {
         AsyncImage(
@@ -461,85 +473,65 @@ private fun AssistantAvatar(avatarUrl: String?, size: Dp = 32.dp) {
 @Composable
 private fun ReasoningBox(reasoning: String) {
     var expanded by remember { mutableStateOf(true) }
-    Column(modifier = Modifier.padding(bottom = 6.dp)) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .clickable { expanded = !expanded }
-                .padding(end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(Modifier.width(2.dp))
-            Text(
-                t("deepThought"),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (expanded) {
-            // border-left: 2dp solid rgba(128,128,128,0.2), padding-left: 8dp
-            Text(
-                reasoning,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(
                 modifier = Modifier
-                    .drawBehind {
-                        val stroke = 2.dp.toPx()
-                        drawLine(
-                            color = Color(0.502f, 0.502f, 0.502f, 0.2f),
-                            start = Offset(stroke / 2f, 0f),
-                            end = Offset(stroke / 2f, size.height),
-                            strokeWidth = stroke
-                        )
-                    }
-                    .padding(start = 8.dp)
-            )
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    t("deepThought"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (expanded) {
+                Text(
+                    reasoning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .drawBehind {
+                            val stroke = 2.dp.toPx()
+                            drawLine(
+                                color = borderColor,
+                                start = Offset(stroke / 2f, 0f),
+                                end = Offset(stroke / 2f, size.height),
+                                strokeWidth = stroke
+                            )
+                        }
+                        .padding(start = 10.dp)
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StreamingSpinner(brandColor: Color, modifier: Modifier = Modifier) {
-    // RN: 14dp circle, border 2dp brandColor, border-top transparent, rotating 1s linear infinite
-    val transition = rememberInfiniteTransition(label = "spinner")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spinnerRotation"
+    LoadingIndicator(
+        modifier = modifier.size(22.dp),
+        color = brandColor
     )
-    Canvas(
-        modifier = modifier
-            .size(14.dp)
-            .graphicsLayer { rotationZ = rotation }
-    ) {
-        val stroke = 2.dp.toPx()
-        val diameter = (size.minDimension - stroke).coerceAtLeast(0f)
-        val topLeft = Offset(
-            (size.width - diameter) / 2f,
-            (size.height - diameter) / 2f
-        )
-        drawArc(
-            color = brandColor,
-            startAngle = -90f,
-            sweepAngle = 270f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = Size(diameter, diameter),
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
-    }
 }
 
 @Composable

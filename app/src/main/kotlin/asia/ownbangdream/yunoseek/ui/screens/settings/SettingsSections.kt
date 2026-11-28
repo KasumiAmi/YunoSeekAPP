@@ -2,8 +2,8 @@ package asia.ownbangdream.yunoseek.ui.screens.settings
 
 internal enum class SettingsPreference {
     THEME,
+    DYNAMIC_COLOR,
     LANGUAGE,
-    LIQUID_GLASS,
     NOTIFICATION_PERMISSION,
     HANDOFF,
     ARCHIVE,
@@ -20,7 +20,7 @@ internal enum class SettingsSection(val titleKey: String) {
 
 internal fun settingsSectionFor(preference: SettingsPreference): SettingsSection = when (preference) {
     SettingsPreference.THEME,
-    SettingsPreference.LIQUID_GLASS -> SettingsSection.APPEARANCE
+    SettingsPreference.DYNAMIC_COLOR -> SettingsSection.APPEARANCE
     SettingsPreference.LANGUAGE -> SettingsSection.GENERAL
     SettingsPreference.NOTIFICATION_PERMISSION -> SettingsSection.NOTIFICATIONS
     SettingsPreference.HANDOFF,

@@ -16,9 +16,6 @@ import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 
-/**
- * YunoSeek Room Database（spec 5.1）。
- */
 @Database(
     entities = [
         ConversationEntity::class,
@@ -26,7 +23,7 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
         AttachmentEntity::class,
         MessageVersionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -47,14 +44,12 @@ abstract class YunoSeekDatabase : RoomDatabase() {
                     YunoSeekDatabase::class.java,
                     "yunoseek.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }
         }
 
-        /** Preserve existing chat data while adding persisted answer versions. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -81,10 +76,16 @@ abstract class YunoSeekDatabase : RoomDatabase() {
                     "CREATE UNIQUE INDEX IF NOT EXISTS index_message_versions_message_id_version_index " +
                         "ON message_versions(message_id, version_index)"
                 )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS index_message_versions_message_id " +
-                        "ON message_versions(message_id)"
-                )
+            }
+        }
+
+        /** Move large attachments to filesDir and persist per-turn usage breakdowns. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE attachments ADD COLUMN local_path TEXT")
+                db.execSQL("ALTER TABLE messages ADD COLUMN usage_json TEXT")
+                db.execSQL("ALTER TABLE message_versions ADD COLUMN usage_json TEXT")
+                db.execSQL("DROP INDEX IF EXISTS index_message_versions_message_id")
             }
         }
     }

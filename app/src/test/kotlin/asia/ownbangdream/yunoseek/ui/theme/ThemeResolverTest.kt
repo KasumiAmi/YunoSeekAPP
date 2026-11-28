@@ -2,6 +2,7 @@
 package asia.ownbangdream.yunoseek.ui.theme
 
 import asia.ownbangdream.yunoseek.ui.profile.Profiles
+import asia.ownbangdream.yunoseek.ui.profile.colorContrastRatio
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -11,15 +12,14 @@ class ThemeResolverTest {
     fun `resolve returns light scheme when themeMode is LIGHT`() {
         val scheme = ThemeResolver.resolve(ThemeMode.LIGHT, "miyako", false)
         assertThat(scheme).isNotNull()
-        // Light scheme should have high luminosity surface
-        // miyako brand color #6B73B8 should influence primary
+        assertThat(scheme.surface.red).isGreaterThan(0.9f)
     }
 
     @Test
     fun `resolve returns dark scheme when themeMode is DARK`() {
         val scheme = ThemeResolver.resolve(ThemeMode.DARK, "miyako", false)
         assertThat(scheme).isNotNull()
-        // Dark scheme should have low luminosity surface
+        assertThat(scheme.surface.red).isLessThan(0.2f)
     }
 
     @Test
@@ -33,27 +33,22 @@ class ThemeResolverTest {
     fun `resolve uses miyako brand color`() {
         val scheme = ThemeResolver.resolve(ThemeMode.LIGHT, "miyako", false)
         assertThat(scheme.primary.red).isGreaterThan(0f)
-        // miyako #6B73B8 → primary should have purple-blue tones
     }
 
     @Test
     fun `resolve uses yuno brand color`() {
         val scheme = ThemeResolver.resolve(ThemeMode.LIGHT, "yuno", false)
-        // yuno #E91E63 → primary should have pink-red tones
         assertThat(scheme.primary.red).isGreaterThan(scheme.primary.blue)
     }
 
     @Test
     fun `resolve uses ritsu brand color`() {
         val scheme = ThemeResolver.resolve(ThemeMode.LIGHT, "ritsu", false)
-        // ritsu #4CAF50 → primary should have green tones
         assertThat(scheme.primary.green).isGreaterThan(scheme.primary.red)
     }
 
     @Test
     fun `resolve falls back to miyako for unknown profile`() {
-        // ColorScheme does not override equals (reference equality),
-        // so compare derived properties to prove the same profile was used.
         val scheme = ThemeResolver.resolve(ThemeMode.LIGHT, "unknown", false)
         val miyakoScheme = ThemeResolver.resolve(ThemeMode.LIGHT, "miyako", false)
         assertThat(scheme.primary).isEqualTo(miyakoScheme.primary)
@@ -62,5 +57,28 @@ class ThemeResolverTest {
         assertThat(scheme.tertiary).isEqualTo(miyakoScheme.tertiary)
         assertThat(scheme.background).isEqualTo(miyakoScheme.background)
         assertThat(scheme.surface).isEqualTo(miyakoScheme.surface)
+    }
+
+    @Test
+    fun `all character palettes satisfy WCAG AA contrast and distinct tonal containers`() {
+        val keys = listOf(
+            Profiles.MIYAKO.key,
+            Profiles.YUNO.key,
+            Profiles.RITSU.key,
+            Profiles.ARALE.key,
+            Profiles.NONOKA.key,
+        )
+        for (key in keys) {
+            for (dark in listOf(false, true)) {
+                val mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+                val s = ThemeResolver.resolve(mode, key, dark)
+                assertThat(colorContrastRatio(s.primary, s.surface)).isGreaterThanOrEqualTo(4.5f)
+                assertThat(colorContrastRatio(s.onPrimary, s.primary)).isGreaterThanOrEqualTo(4.5f)
+                assertThat(colorContrastRatio(s.onPrimaryContainer, s.primaryContainer)).isGreaterThanOrEqualTo(4.5f)
+                assertThat(colorContrastRatio(s.onSurface, s.surface)).isGreaterThanOrEqualTo(4.5f)
+                assertThat(colorContrastRatio(s.onSurfaceVariant, s.surfaceContainer)).isGreaterThanOrEqualTo(4.5f)
+                assertThat(s.surfaceContainerLowest).isNotEqualTo(s.surfaceContainerHighest)
+            }
+        }
     }
 }

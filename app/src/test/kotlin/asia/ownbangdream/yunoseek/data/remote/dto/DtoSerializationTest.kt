@@ -16,6 +16,12 @@ class DtoSerializationTest {
     fun `ServerConfigDto deserializes from sample JSON`() {
         val source = """
         {
+            "model": "deepseek-chat",
+            "apiProtocol": "anthropic",
+            "providerName": "CommandCode",
+            "reasoningEffort": "high",
+            "hasVisionConfig": true,
+            "handoffEnabled": true,
             "models": [
                 {"key": "gpt-4", "name": "GPT-4", "provider": "openai"},
                 {"key": "claude-3", "name": "Claude 3", "provider": "anthropic"}
@@ -27,6 +33,11 @@ class DtoSerializationTest {
         """.trimIndent()
 
         val dto = json.decodeFromString<ServerConfigDto>(source)
+        assertThat(dto.model).isEqualTo("deepseek-chat")
+        assertThat(dto.apiProtocol).isEqualTo("anthropic")
+        assertThat(dto.providerName).isEqualTo("CommandCode")
+        assertThat(dto.reasoningEffort).isEqualTo("high")
+        assertThat(dto.hasVisionConfig).isTrue()
         assertThat(dto.models).hasSize(2)
         assertThat(dto.models[0].key).isEqualTo("gpt-4")
         assertThat(dto.apiKeys["openai"]).isEqualTo("sk-xxx")
@@ -52,10 +63,22 @@ class DtoSerializationTest {
     }
 
     @Test
-    fun `ModelHealthDto deserializes server chat quota`() {
+    fun `ModelHealthDto deserializes server chat quota and billing windows`() {
         val source = """
         {
-            "chatQuota": {"totalTokens": 1234567, "updatedAt": 1700000000000},
+            "chatQuota": {
+                "totalTokens": 1234567,
+                "totalCostCny": 18.42,
+                "hasLegacyEstimate": true,
+                "updatedAt": 1700000000000,
+                "windows": {
+                    "remainingPercent": 76.5,
+                    "fiveHour": {"remainingPercent": 91.2, "exceeded": false, "resetAt": 1700005000000},
+                    "weekly": {"remainingPercent": 76.5, "exceeded": false, "resetAt": 1700500000000},
+                    "belowThreshold": false,
+                    "fetchedAt": 1700000000000
+                }
+            },
             "chatRoute": {"ok": true}
         }
         """.trimIndent()
@@ -63,7 +86,11 @@ class DtoSerializationTest {
         val dto = json.decodeFromString<ModelHealthDto>(source)
 
         assertThat(dto.chatQuota?.totalTokens).isEqualTo(1_234_567L)
+        assertThat(dto.chatQuota?.totalCostCny).isEqualTo(18.42)
+        assertThat(dto.chatQuota?.hasLegacyEstimate).isTrue()
         assertThat(dto.chatQuota?.updatedAt).isEqualTo(1_700_000_000_000L)
+        assertThat(dto.chatQuota?.windows?.fiveHour?.remainingPercent).isEqualTo(91.2)
+        assertThat(dto.chatQuota?.windows?.weekly?.resetAt).isEqualTo(1_700_500_000_000L)
     }
 
     @Test
@@ -77,6 +104,7 @@ class DtoSerializationTest {
     fun `ChatRequestDto serializes with snake_case fields`() {
         val request = ChatRequestDto(
             model = "gpt-4",
+            conversationId = "conv-1",
             messages = listOf(
                 ChatMessageDto(role = "user", content = "Hello"),
                 ChatMessageDto(role = "assistant", content = "Hi there")
@@ -87,6 +115,7 @@ class DtoSerializationTest {
 
         val encoded = json.encodeToString(ChatRequestDto.serializer(), request)
         assertThat(encoded).contains("\"model\":\"gpt-4\"")
+        assertThat(encoded).contains("\"conversationId\":\"conv-1\"")
         assertThat(encoded).contains("\"stream\":true")
         assertThat(encoded).contains("\"temperature\":0.7")
         assertThat(encoded).contains("\"role\":\"user\"")
@@ -145,18 +174,13 @@ class DtoSerializationTest {
 
     @Test
     fun `SummarizeResponseDto deserializes correctly`() {
-        val source = """
-        {
-            "title": "Conversation about Kotlin"
-        }
-        """.trimIndent()
-
+        val source = """{"title": "Conversation about Kotlin"}"""
         val dto = json.decodeFromString<SummarizeResponseDto>(source)
         assertThat(dto.title).isEqualTo("Conversation about Kotlin")
     }
 
     @Test
-    fun `HandoffPayloadDto deserializes from sample JSON`() {
+    fun `HandoffPayloadDto deserializes with messageTombstones and cardFavorites`() {
         val source = """
         {
             "conversations": [
@@ -192,7 +216,10 @@ class DtoSerializationTest {
                         }
                     ]
                 }
-            ]
+            ],
+            "messageTombstones": [{"id": "m-del", "deletedAt": 999}],
+            "cardFavorites": ["c-1"],
+            "cardFavoritesUpdatedAt": 1234
         }
         """.trimIndent()
 
@@ -204,6 +231,41 @@ class DtoSerializationTest {
         assertThat(conv.messages).hasSize(1)
         assertThat(conv.messages[0].attachments).hasSize(1)
         assertThat(conv.messages[0].attachments[0].type).isEqualTo("IMAGE")
+        assertThat(dto.messageTombstones.single().id).isEqualTo("m-del")
+        assertThat(dto.cardFavoritesUpdatedAt).isEqualTo(1234L)
+    }
+
+    @Test
+    fun `AuthHandoffClaimRequestDto serializes token`() {
+        val encoded = json.encodeToString(
+            AuthHandoffClaimRequestDto.serializer(),
+            AuthHandoffClaimRequestDto("CLAIM-123")
+        )
+        assertThat(encoded).isEqualTo("""{"token":"CLAIM-123"}""")
+    }
+
+    @Test
+    fun `TurnUsageBreakdownDto deserializes from sample JSON`() {
+        val source = """
+        {
+            "period": "peak",
+            "timestampMs": 1785000000000,
+            "contextWindow": 1000000,
+            "contextPercent": 20,
+            "ratesCnyPerMillion": {"cachedInput": 0.3, "uncachedInput": 2.0, "output": 3.0},
+            "cachedInputTokens": 1000,
+            "uncachedInputTokens": 2000,
+            "outputTokens": 500,
+            "totalTokens": 3500,
+            "totalCostCny": 0.0058
+        }
+        """.trimIndent()
+
+        val dto = json.decodeFromString<TurnUsageBreakdownDto>(source)
+        assertThat(dto.period).isEqualTo("peak")
+        assertThat(dto.contextPercent).isEqualTo(20)
+        assertThat(dto.totalTokens).isEqualTo(3500L)
+        assertThat(dto.ratesCnyPerMillion.output).isEqualTo(3.0)
     }
 
     @Test
@@ -224,13 +286,14 @@ class DtoSerializationTest {
     }
 
     @Test
-    fun `AnimeScheduleDto deserializes episodes structure`() {
+    fun `AnimeScheduleDto deserializes episodes structure and finished status`() {
         val source = """
         {
             "title": "BanG Dream! Ave Mujica",
             "originalTitle": "BanG Dream! Ave Mujica",
             "premiereDate": "2025-01-02",
             "premiereEpisodeCount": 3,
+            "seriesStatus": "finished",
             "episodes": [
                 {"number": 1, "titleZh": "第一集", "titleJa": "第1話", "airDate": "2025-01-02", "status": "aired", "staff": "监督: A"},
                 {"number": 2, "titleZh": "第二集", "titleJa": "第2話", "airDate": "2025-01-09", "status": "aired"}
@@ -243,6 +306,7 @@ class DtoSerializationTest {
         assertThat(dto.title).isEqualTo("BanG Dream! Ave Mujica")
         assertThat(dto.premiereDate).isEqualTo("2025-01-02")
         assertThat(dto.premiereEpisodeCount).isEqualTo(3)
+        assertThat(dto.isFinished()).isTrue()
         assertThat(dto.episodes).hasSize(2)
         assertThat(dto.episodes[0].number).isEqualTo(1)
         assertThat(dto.episodes[0].titleZh).isEqualTo("第一集")
@@ -254,12 +318,10 @@ class DtoSerializationTest {
 
     @Test
     fun `AnimeScheduleDto tolerates missing fields`() {
-        val source = """
-        {"episodes": [{"number": 1}]}
-        """.trimIndent()
-
+        val source = """{"episodes": [{"number": 1}]}"""
         val dto = json.decodeFromString<AnimeScheduleDto>(source)
         assertThat(dto.title).isNull()
+        assertThat(dto.isFinished()).isFalse()
         assertThat(dto.episodes).hasSize(1)
         assertThat(dto.episodes[0].titleZh).isNull()
         assertThat(dto.episodes[0].airDate).isNull()
@@ -286,10 +348,7 @@ class DtoSerializationTest {
 
     @Test
     fun `AnimeScheduleDto tolerates staff as object`() {
-        val source = """
-        {"episodes": [{"number": 1, "staff": {"监督": "A", "脚本": "B"}}]}
-        """.trimIndent()
-
+        val source = """{"episodes": [{"number": 1, "staff": {"监督": "A", "脚本": "B"}}]}"""
         val dto = json.decodeFromString<AnimeScheduleDto>(source)
         assertThat(dto.episodes[0].staff).isNotNull()
         assertThat(dto.episodes[0].staff!!.toString()).contains("监督")

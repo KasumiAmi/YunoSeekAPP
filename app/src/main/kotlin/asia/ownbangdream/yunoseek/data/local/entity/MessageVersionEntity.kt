@@ -6,7 +6,6 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** Persisted snapshot for an assistant response version. */
 @Entity(
     tableName = "message_versions",
     foreignKeys = [
@@ -29,5 +28,7 @@ data class MessageVersionEntity(
     val content: String,
     val reasoning: String?,
     @ColumnInfo(name = "search_results")
-    val searchResults: String?
+    val searchResults: String?,
+    @ColumnInfo(name = "usage_json")
+    val usageJson: String? = null
 )

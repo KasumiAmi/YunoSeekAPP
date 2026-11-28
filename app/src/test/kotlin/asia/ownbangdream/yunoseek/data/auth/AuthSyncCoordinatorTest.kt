@@ -3,7 +3,7 @@ package asia.ownbangdream.yunoseek.data.auth
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import asia.ownbangdream.yunoseek.data.remote.api.AuthApi
-import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.SyncRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -43,13 +43,13 @@ class AuthSyncCoordinatorTest {
     fun `account sync failure keeps the local server session for a retry`() = runTest {
         repository.save(AuthSession("account-1", "Kasumi", "github", "server-token", 999L))
         val api: AuthApi = mock()
-        val chatRepository: ChatRepository = mock()
-        wheneverBlocking { chatRepository.syncAccountSnapshot(api) }
+        val syncRepository: SyncRepository = mock()
+        wheneverBlocking { syncRepository.syncAccountSnapshot(api) }
             .thenThrow(IllegalStateException("offline"))
 
-        AuthSyncCoordinator(repository, chatRepository, api).syncIfReady()
+        AuthSyncCoordinator(repository, syncRepository, api).syncIfReady()
 
-        verify(chatRepository).syncAccountSnapshot(api)
+        verify(syncRepository).syncAccountSnapshot(api)
         assertThat(repository.session.first()?.accessToken).isEqualTo("server-token")
     }
 
@@ -57,13 +57,13 @@ class AuthSyncCoordinatorTest {
     fun `account sync 401 clears the local server session`() = runTest {
         repository.save(AuthSession("account-1", "Kasumi", "github", "server-token", 999L))
         val api: AuthApi = mock()
-        val chatRepository: ChatRepository = mock()
-        wheneverBlocking { chatRepository.syncAccountSnapshot(api) }
+        val syncRepository: SyncRepository = mock()
+        wheneverBlocking { syncRepository.syncAccountSnapshot(api) }
             .thenThrow(HttpException(Response.error<Any>(401, "unauthorized".toResponseBody(null))))
 
-        AuthSyncCoordinator(repository, chatRepository, api).syncIfReady()
+        AuthSyncCoordinator(repository, syncRepository, api).syncIfReady()
 
-        verify(chatRepository).syncAccountSnapshot(api)
+        verify(syncRepository).syncAccountSnapshot(api)
         assertThat(repository.session.first()).isNull()
     }
 }

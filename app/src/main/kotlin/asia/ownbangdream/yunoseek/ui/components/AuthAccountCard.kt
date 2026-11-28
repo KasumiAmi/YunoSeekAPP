@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import asia.ownbangdream.yunoseek.data.auth.AuthSession
+import asia.ownbangdream.yunoseek.i18n.t
 import asia.ownbangdream.yunoseek.data.auth.providerDisplayLabel
 import coil.compose.AsyncImage
 
@@ -79,12 +80,13 @@ fun AuthAccountCard(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val title = session?.displayName?.ifBlank { session.accountId } ?: "登录与同步"
-    val supporting = session?.let { "登录渠道：${it.providerDisplayLabel()}" }
-        ?: "匿名模式 · 登录后同步账户数据"
+    val title = session?.displayName?.ifBlank { session.accountId } ?: t("authLoginTitle")
+    val supporting = session?.let {
+        t("authProviderSupporting", mapOf("provider" to it.providerDisplayLabel()))
+    } ?: t("authGuestSupporting")
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
@@ -106,14 +108,13 @@ fun AuthAccountCard(
             ) {
                 Text(
                     text = title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = supporting,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -127,7 +128,7 @@ fun AuthAccountCard(
                 )
             } else {
                 TextButton(onClick = onLogout) {
-                    Text("退出登录")
+                    Text(t("logout"))
                 }
             }
         }

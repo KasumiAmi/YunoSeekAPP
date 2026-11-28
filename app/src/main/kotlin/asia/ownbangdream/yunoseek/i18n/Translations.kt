@@ -2,10 +2,7 @@
 package asia.ownbangdream.yunoseek.i18n
 
 /**
- * 158 词条 × 4 语言翻译表（spec 8.1）。
- *
- * 从 main 分支 lib/i18n.ts 转换。
- * 转换命令：git show main:lib/i18n.ts
+ * 词条 × 4 语言翻译表。
  */
 object Translations {
 
@@ -46,6 +43,9 @@ object Translations {
         "low" to mapOf(Locale.ZH_CN to "低", Locale.ZH_HK to "低", Locale.ZH_TW to "低", Locale.JA_JP to "低"),
         "medium" to mapOf(Locale.ZH_CN to "中", Locale.ZH_HK to "中", Locale.ZH_TW to "中", Locale.JA_JP to "中"),
         "high" to mapOf(Locale.ZH_CN to "高", Locale.ZH_HK to "高", Locale.ZH_TW to "高", Locale.JA_JP to "高"),
+        "effortLow" to mapOf(Locale.ZH_CN to "低", Locale.ZH_HK to "低", Locale.ZH_TW to "低", Locale.JA_JP to "低"),
+        "effortMedium" to mapOf(Locale.ZH_CN to "中", Locale.ZH_HK to "中", Locale.ZH_TW to "中", Locale.JA_JP to "中"),
+        "effortHigh" to mapOf(Locale.ZH_CN to "高", Locale.ZH_HK to "高", Locale.ZH_TW to "高", Locale.JA_JP to "高"),
         "error" to mapOf(Locale.ZH_CN to "出错了", Locale.ZH_HK to "發生錯誤", Locale.ZH_TW to "發生錯誤", Locale.JA_JP to "エラーが発生しました"),
         "retry" to mapOf(Locale.ZH_CN to "重试", Locale.ZH_HK to "重試", Locale.ZH_TW to "重試", Locale.JA_JP to "再試行"),
         "stop" to mapOf(Locale.ZH_CN to "停止", Locale.ZH_HK to "停止", Locale.ZH_TW to "停止", Locale.JA_JP to "停止"),
@@ -104,8 +104,13 @@ object Translations {
         "themeLight" to mapOf(Locale.ZH_CN to "浅色", Locale.ZH_HK to "淺色", Locale.ZH_TW to "淺色", Locale.JA_JP to "ライト"),
         "themeSystem" to mapOf(Locale.ZH_CN to "跟随系统", Locale.ZH_HK to "跟隨系統", Locale.ZH_TW to "跟隨系統", Locale.JA_JP to "システムに従う"),
         "language" to mapOf(Locale.ZH_CN to "语言", Locale.ZH_HK to "語言", Locale.ZH_TW to "語言", Locale.JA_JP to "言語"),
-        "liquidGlass" to mapOf(Locale.ZH_CN to "液态玻璃效果（实验性）", Locale.ZH_HK to "液態玻璃效果（實驗性）", Locale.ZH_TW to "液態玻璃效果（實驗性）", Locale.JA_JP to "リキッドグラス効果（実験的）"),
-        "liquidGlassDegradedHint" to mapOf(Locale.ZH_CN to "您的系统版本不支持液态玻璃效果，已降级为高斯模糊", Locale.ZH_HK to "您的系統版本不支援液態玻璃效果，已降級為高斯模糊", Locale.ZH_TW to "您的系統版本不支援液態玻璃效果，已降級為高斯模糊", Locale.JA_JP to "お使いのシステムバージョンはリキッドグラス効果に対応していません。ガウシアンぼかしに切り替えました"),
+        "dynamicColor" to mapOf(Locale.ZH_CN to "动态取色", Locale.ZH_HK to "動態取色", Locale.ZH_TW to "動態取色", Locale.JA_JP to "ダイナミックカラー"),
+        "dynamicColorDesc" to mapOf(Locale.ZH_CN to "跟随壁纸配色（Android 12+），关闭则使用角色主题色", Locale.ZH_HK to "跟隨桌布配色（Android 12+），關閉則使用角色主題色", Locale.ZH_TW to "跟隨桌布配色（Android 12+），關閉則使用角色主題色", Locale.JA_JP to "壁紙の配色に合わせる（Android 12+）、オフでキャラクターカラーを使用"),
+        "dynamicColorUnsupported" to mapOf(Locale.ZH_CN to "当前系统低于 Android 12，不支持壁纸动态取色", Locale.ZH_HK to "目前系統低於 Android 12，不支援桌布動態取色", Locale.ZH_TW to "目前系統低於 Android 12，不支援桌布動態取色", Locale.JA_JP to "Android 12 未満のためダイナミックカラーに対応していません"),
+        "authLoginTitle" to mapOf(Locale.ZH_CN to "登录与同步", Locale.ZH_HK to "登入與同步", Locale.ZH_TW to "登入與同步", Locale.JA_JP to "ログインと同期"),
+        "authGuestSupporting" to mapOf(Locale.ZH_CN to "匿名模式 · 登录后同步账户数据", Locale.ZH_HK to "匿名模式 · 登入後同步帳戶資料", Locale.ZH_TW to "匿名模式 · 登入後同步帳戶資料", Locale.JA_JP to "ゲストモード · ログインでデータを同期"),
+        "authProviderSupporting" to mapOf(Locale.ZH_CN to "登录渠道：{provider}", Locale.ZH_HK to "登入方式：{provider}", Locale.ZH_TW to "登入方式：{provider}", Locale.JA_JP to "ログイン方法：{provider}"),
+        "logout" to mapOf(Locale.ZH_CN to "退出登录", Locale.ZH_HK to "登出", Locale.ZH_TW to "登出", Locale.JA_JP to "ログアウト"),
         "serviceStatus" to mapOf(Locale.ZH_CN to "服务状态", Locale.ZH_HK to "服務狀態", Locale.ZH_TW to "服務狀態", Locale.JA_JP to "サービス状態"),
         "connectivity" to mapOf(Locale.ZH_CN to "连通性", Locale.ZH_HK to "連線狀態", Locale.ZH_TW to "連線狀態", Locale.JA_JP to "接続状況"),
         "latency" to mapOf(Locale.ZH_CN to "延迟", Locale.ZH_HK to "延遲", Locale.ZH_TW to "延遲", Locale.JA_JP to "レイテンシ"),
@@ -117,7 +122,6 @@ object Translations {
         "routeChecking" to mapOf(Locale.ZH_CN to "检测中", Locale.ZH_HK to "偵測中", Locale.ZH_TW to "偵測中", Locale.JA_JP to "確認中"),
         "themeDesc" to mapOf(Locale.ZH_CN to "应用界面配色", Locale.ZH_HK to "應用介面配色", Locale.ZH_TW to "應用介面配色", Locale.JA_JP to "アプリの配色"),
         "languageDesc" to mapOf(Locale.ZH_CN to "界面显示语言", Locale.ZH_HK to "介面顯示語言", Locale.ZH_TW to "介面顯示語言", Locale.JA_JP to "インターフェースの表示言語"),
-        "liquidGlassDesc" to mapOf(Locale.ZH_CN to "实验性选项，部分系统可能会存在不可预知的体验瑕疵", Locale.ZH_HK to "實驗性選項，部分系統可能會存在不可預知的體驗瑕疵", Locale.ZH_TW to "實驗性選項，部分系統可能會存在不可預知的體驗瑕疵", Locale.JA_JP to "実験的オプション、一部のシステムでは予測不能な体験の瑕疵が存在する可能性があります"),
         "notificationPermission" to mapOf(Locale.ZH_CN to "放送提醒", Locale.ZH_HK to "放送提醒", Locale.ZH_TW to "放送提醒", Locale.JA_JP to "放送通知"),
         "notificationPermissionDesc" to mapOf(Locale.ZH_CN to "新一话开播时提醒我", Locale.ZH_HK to "新一話開播時提醒我", Locale.ZH_TW to "新一話開播時提醒我", Locale.JA_JP to "新しい話の放送開始を知らせる"),
         "notificationPermissionEnabled" to mapOf(Locale.ZH_CN to "已开启", Locale.ZH_HK to "已開啟", Locale.ZH_TW to "已開啟", Locale.JA_JP to "オン"),
@@ -128,7 +132,24 @@ object Translations {
         "globalTokenUsage" to mapOf(Locale.ZH_CN to "全站累计调用 Token", Locale.ZH_HK to "全站累計呼叫 Token", Locale.ZH_TW to "全站累計呼叫 Token", Locale.JA_JP to "全体の累計 Token 使用量"),
         "globalTokenUsageUpdated" to mapOf(Locale.ZH_CN to "更新于 {time}", Locale.ZH_HK to "更新於 {time}", Locale.ZH_TW to "更新於 {time}", Locale.JA_JP to "更新: {time}"),
         "globalTokenUsageUnavailable" to mapOf(Locale.ZH_CN to "暂时无法取得服务端数据", Locale.ZH_HK to "暫時無法取得伺服器資料", Locale.ZH_TW to "暫時無法取得伺服器資料", Locale.JA_JP to "サーバーのデータを取得できません"),
-        "scheduleDesc" to mapOf(Locale.ZH_CN to "番组放送时间表", Locale.ZH_HK to "番組放送時間表", Locale.ZH_TW to "番組放送時間表", Locale.JA_JP to "番組放送スケジュール"),
+        "sharedQuota5h" to mapOf(Locale.ZH_CN to "5 小时共享额度", Locale.ZH_HK to "5 小時共享額度", Locale.ZH_TW to "5 小時共享額度", Locale.JA_JP to "5時間共有枠"),
+        "sharedQuotaWeekly" to mapOf(Locale.ZH_CN to "每周共享额度", Locale.ZH_HK to "每週共享額度", Locale.ZH_TW to "每週共享額度", Locale.JA_JP to "週間共有枠"),
+        "quotaResetIn" to mapOf(Locale.ZH_CN to "{time}后重置", Locale.ZH_HK to "{time}後重設", Locale.ZH_TW to "{time}後重設", Locale.JA_JP to "{time}後にリセット"),
+        "quotaExceeded" to mapOf(Locale.ZH_CN to "额度已耗尽", Locale.ZH_HK to "額度已耗盡", Locale.ZH_TW to "額度已耗盡", Locale.JA_JP to "上限に到達"),
+        "equivalentCost" to mapOf(Locale.ZH_CN to "≈ ¥{amount}", Locale.ZH_HK to "≈ ¥{amount}", Locale.ZH_TW to "≈ ¥{amount}", Locale.JA_JP to "≈ ¥{amount}"),
+        "measureLatency" to mapOf(Locale.ZH_CN to "测速", Locale.ZH_HK to "測速", Locale.ZH_TW to "測速", Locale.JA_JP to "遅延計測"),
+        "measuringLatency" to mapOf(Locale.ZH_CN to "测速中...", Locale.ZH_HK to "測速中...", Locale.ZH_TW to "測速中...", Locale.JA_JP to "計測中..."),
+        "latencyResult" to mapOf(Locale.ZH_CN to "节点延迟：{ms} ms", Locale.ZH_HK to "節點延遲：{ms} ms", Locale.ZH_TW to "節點延遲：{ms} ms", Locale.JA_JP to "ノード遅延：{ms} ms"),
+        "latencyFailed" to mapOf(Locale.ZH_CN to "测速失败", Locale.ZH_HK to "測速失敗", Locale.ZH_TW to "測速失敗", Locale.JA_JP to "計測に失敗しました"),
+        "turnUsageTitle" to mapOf(Locale.ZH_CN to "本轮消耗明细", Locale.ZH_HK to "本輪消耗明細", Locale.ZH_TW to "本輪消耗明細", Locale.JA_JP to "このターンの消費内訳"),
+        "turnUsagePeak" to mapOf(Locale.ZH_CN to "高峰时段", Locale.ZH_HK to "高峰時段", Locale.ZH_TW to "高峰時段", Locale.JA_JP to "ピーク時間帯"),
+        "turnUsageOffpeak" to mapOf(Locale.ZH_CN to "优惠时段", Locale.ZH_HK to "優惠時段", Locale.ZH_TW to "優惠時段", Locale.JA_JP to "オフピーク"),
+        "turnUsageContext" to mapOf(Locale.ZH_CN to "上下文占用", Locale.ZH_HK to "上下文佔用", Locale.ZH_TW to "上下文佔用", Locale.JA_JP to "コンテキスト使用率"),
+        "turnUsageCachedInput" to mapOf(Locale.ZH_CN to "缓存命中输入", Locale.ZH_HK to "快取命中輸入", Locale.ZH_TW to "快取命中輸入", Locale.JA_JP to "キャッシュ入力"),
+        "turnUsageUncachedInput" to mapOf(Locale.ZH_CN to "未缓存输入", Locale.ZH_HK to "未快取輸入", Locale.ZH_TW to "未快取輸入", Locale.JA_JP to "通常入力"),
+        "turnUsageOutput" to mapOf(Locale.ZH_CN to "输出生成", Locale.ZH_HK to "輸出生成", Locale.ZH_TW to "輸出生成", Locale.JA_JP to "出力トークン"),
+        "turnUsageTotal" to mapOf(Locale.ZH_CN to "本轮等效费用", Locale.ZH_HK to "本輪等效費用", Locale.ZH_TW to "本輪等效費用", Locale.JA_JP to "合計相当コスト"),
+        "scheduleDesc" to mapOf(Locale.ZH_CN to "查看剧集列表、简介与放送记录", Locale.ZH_HK to "查看劇集列表、簡介與放送記錄", Locale.ZH_TW to "查看劇集列表、簡介與放送記錄", Locale.JA_JP to "エピソード一覧・あらすじ・放送記録を見る"),
         "aboutDesc" to mapOf(Locale.ZH_CN to "版本信息与开源许可", Locale.ZH_HK to "版本資訊與開源授權", Locale.ZH_TW to "版本資訊與開源授權", Locale.JA_JP to "バージョン情報とオープンソースライセンス"),
         "langZhCn" to mapOf(Locale.ZH_CN to "简体中文", Locale.ZH_HK to "简体中文", Locale.ZH_TW to "简体中文", Locale.JA_JP to "简体中文"),
         "langZhHk" to mapOf(Locale.ZH_CN to "繁體中文（香港）", Locale.ZH_HK to "繁體中文（香港）", Locale.ZH_TW to "繁體中文（香港）", Locale.JA_JP to "繁體中文（香港）"),
@@ -168,7 +189,7 @@ object Translations {
         "checkFailed" to mapOf(Locale.ZH_CN to "检查失败", Locale.ZH_HK to "檢查失敗", Locale.ZH_TW to "檢查失敗", Locale.JA_JP to "確認に失敗しました"),
         "downloadFailed" to mapOf(Locale.ZH_CN to "下载失败", Locale.ZH_HK to "下載失敗", Locale.ZH_TW to "下載失敗", Locale.JA_JP to "ダウンロードに失敗しました"),
         "downloadingUpdate" to mapOf(Locale.ZH_CN to "正在下载更新", Locale.ZH_HK to "正在下載更新", Locale.ZH_TW to "正在下載更新", Locale.JA_JP to "アップデートをダウンロード中"),
-        "installing" to mapOf(Locale.ZH_CN to "安装中", Locale.ZH_HK to "安裝中", Locale.ZH_TW to "安裝中", Locale.JA_JP to "インストール中"),
+        "installing" to mapOf(Locale.ZH_CN to "安装中", Locale.ZH_HK to "安裝中", Locale.ZH_TW to "インストール中", Locale.JA_JP to "インストール中"),
         "androidOnly" to mapOf(Locale.ZH_CN to "仅支持 Android 设备", Locale.ZH_HK to "僅支援 Android 裝置", Locale.ZH_TW to "僅支援 Android 裝置", Locale.JA_JP to "Android 端末のみ対応しています"),
 
         // ── 关于 ──────────────────────────────────────────────
@@ -182,7 +203,7 @@ object Translations {
         "licensesFooterLine1" to mapOf(Locale.ZH_CN to "所有许可均为 MIT 协议。", Locale.ZH_HK to "所有授權均為 MIT 條款。", Locale.ZH_TW to "所有授權均為 MIT 條款。", Locale.JA_JP to "すべて MIT ライセンスです。"),
         "licensesFooterLine2" to mapOf(Locale.ZH_CN to "点击卡片可查看项目源码。", Locale.ZH_HK to "點擊卡片可查看項目原始碼。", Locale.ZH_TW to "點擊卡片可檢視專案原始碼。", Locale.JA_JP to "カードをタップするとソースコードを表示します。"),
 
-        // ── 引继码 ────────────────────────────────────────────
+        // ── 引继码 & 账号同步 ──────────────────────────────────
         "handoff" to mapOf(Locale.ZH_CN to "引继码", Locale.ZH_HK to "引繼碼", Locale.ZH_TW to "引繼碼", Locale.JA_JP to "引き継ぎコード"),
         "handoffSync" to mapOf(Locale.ZH_CN to "同步", Locale.ZH_HK to "同步", Locale.ZH_TW to "同步", Locale.JA_JP to "同期"),
         "handoffRestore" to mapOf(Locale.ZH_CN to "恢复", Locale.ZH_HK to "復原", Locale.ZH_TW to "復原", Locale.JA_JP to "復元"),
@@ -197,6 +218,14 @@ object Translations {
         "restoreSuccess" to mapOf(Locale.ZH_CN to "恢复成功", Locale.ZH_HK to "復原成功", Locale.ZH_TW to "復原成功", Locale.JA_JP to "復元しました"),
         "noData" to mapOf(Locale.ZH_CN to "无数据", Locale.ZH_HK to "沒有資料", Locale.ZH_TW to "沒有資料", Locale.JA_JP to "データがありません"),
         "mergeConfirm" to mapOf(Locale.ZH_CN to "将合并本地与云端的对话（不丢失本地独有会话），确定？", Locale.ZH_HK to "將合併本機與雲端的對話（不會遺失本機獨有的對話），確定嗎？", Locale.ZH_TW to "將合併本機與雲端的對話（不會遺失本機獨有的對話），確定嗎？", Locale.JA_JP to "端末とクラウドの会話を統合します（端末のみの会話も保持されます）。よろしいですか？"),
+        "authDialogTitle" to mapOf(Locale.ZH_CN to "登录与同步", Locale.ZH_HK to "登入與同步", Locale.ZH_TW to "登入與同步", Locale.JA_JP to "ログインと同期"),
+        "authGuestHint" to mapOf(Locale.ZH_CN to "当前为匿名模式；登录后可在网页端与应用间同步账户会话。", Locale.ZH_HK to "目前為匿名模式；登入後可在網頁端與應用程式間同步帳戶對話。", Locale.ZH_TW to "目前為匿名模式；登入後可在網頁端與應用程式間同步帳戶對話。", Locale.JA_JP to "現在はゲストモードです。ログインすると Web 版とアプリ間で会話を同期できます。"),
+        "authNoProviders" to mapOf(Locale.ZH_CN to "当前没有可用的第三方登录方式。", Locale.ZH_HK to "目前沒有可用的第三方登入方式。", Locale.ZH_TW to "目前沒有可用的第三方登入方式。", Locale.JA_JP to "現在利用可能なログイン方式はありません。"),
+        "authLinkedProvider" to mapOf(Locale.ZH_CN to "已关联：{provider}", Locale.ZH_HK to "已連結：{provider}", Locale.ZH_TW to "已連結：{provider}", Locale.JA_JP to "連携済み：{provider}"),
+        "authLogout" to mapOf(Locale.ZH_CN to "退出登录", Locale.ZH_HK to "登出", Locale.ZH_TW to "登出", Locale.JA_JP to "ログアウト"),
+        "claimHandoffTitle" to mapOf(Locale.ZH_CN to "将匿名引继数据合并到账号", Locale.ZH_HK to "將匿名引繼資料合併至帳號", Locale.ZH_TW to "將匿名引繼資料合併至帳號", Locale.JA_JP to "引き継ぎデータをアカウントに統合"),
+        "claimHandoffButton" to mapOf(Locale.ZH_CN to "合并当前引继码", Locale.ZH_HK to "合併目前引繼碼", Locale.ZH_TW to "合併目前引繼碼", Locale.JA_JP to "引き継ぎコードを統合"),
+        "claimHandoffSuccess" to mapOf(Locale.ZH_CN to "已合并并同步到当前账号", Locale.ZH_HK to "已合併並同步至目前帳號", Locale.ZH_TW to "已合併並同步至目前帳號", Locale.JA_JP to "現在のアカウントに統合・同期しました"),
 
         // ── 公告 ──────────────────────────────────────────────
         "announcement" to mapOf(Locale.ZH_CN to "公告", Locale.ZH_HK to "公告", Locale.ZH_TW to "公告", Locale.JA_JP to "お知らせ"),
@@ -223,6 +252,8 @@ object Translations {
         "scheduleEpisodeTitlePending" to mapOf(Locale.ZH_CN to "标题待公布", Locale.ZH_HK to "標題待公布", Locale.ZH_TW to "標題待公布", Locale.JA_JP to "タイトル未発表"),
         "scheduleBroadcastTime" to mapOf(Locale.ZH_CN to "每周四 22:00 · 北京时间", Locale.ZH_HK to "每週四 22:00 · 北京時間", Locale.ZH_TW to "每週四 22:00 · 北京時間", Locale.JA_JP to "毎週木曜 22:00 · 北京時間"),
         "scheduleEpisodeStarted" to mapOf(Locale.ZH_CN to "第 {n} 话已开播", Locale.ZH_HK to "第 {n} 話已開播", Locale.ZH_TW to "第 {n} 話已開播", Locale.JA_JP to "第 {n} 話の放送が始まりました"),
+        "scheduleFinished" to mapOf(Locale.ZH_CN to "本季放送已完结", Locale.ZH_HK to "本季放送已完結", Locale.ZH_TW to "本季放送已完結", Locale.JA_JP to "今シーズンの放送は終了しました"),
+        "scheduleFinishedDesc" to mapOf(Locale.ZH_CN to "感谢陪伴，以下仍可随时回顾全部剧集与剧情简介。", Locale.ZH_HK to "感謝陪伴，以下仍可隨時回顧全部劇集與劇情簡介。", Locale.ZH_TW to "感謝陪伴，以下仍可隨時回顧全部劇集與劇情簡介。", Locale.JA_JP to "ご視聴ありがとうございました。全エピソードのあらすじはいつでも振り返れます。"),
         "sourceLink" to mapOf(Locale.ZH_CN to "来源", Locale.ZH_HK to "來源", Locale.ZH_TW to "來源", Locale.JA_JP to "出典"),
         "streamBubbleAiring" to mapOf(Locale.ZH_CN to "📺 正在开播", Locale.ZH_HK to "📺 正在播放", Locale.ZH_TW to "📺 正在播放", Locale.JA_JP to "📺 放送中"),
         "streamBubbleCountdown" to mapOf(Locale.ZH_CN to "⏰ {t} 后开播", Locale.ZH_HK to "⏰ {t} 後開播", Locale.ZH_TW to "⏰ {t} 後開播", Locale.JA_JP to "⏰ あと {t} で放送"),
@@ -255,24 +286,24 @@ object Translations {
         "migrationWelcomeDesc" to mapOf(Locale.ZH_CN to "检测到这是首次启动，你可以从旧版本引继数据，或直接开始使用", Locale.ZH_HK to "偵測到首次啟動，你可以從舊版本引繼資料，或直接開始使用", Locale.ZH_TW to "偵測到首次啟動，你可以從舊版本引繼資料，或直接開始使用", Locale.JA_JP to "初回起動です。旧バージョンからデータを引き継ぐか、そのまま使い始められます"),
         "migrationGuideTitle" to mapOf(Locale.ZH_CN to "从旧版本引继", Locale.ZH_HK to "從舊版本引繼", Locale.ZH_TW to "從舊版本引繼", Locale.JA_JP to "旧バージョンから引き継ぐ"),
         "migrationGuideDesc" to mapOf(Locale.ZH_CN to "请在旧版本中打开设置页面，点击引继码管理，创建引继码后将代码输入下方", Locale.ZH_HK to "請在舊版本中打開設定頁面，點擊引繼碼管理，建立引繼碼後將代碼輸入下方", Locale.ZH_TW to "請在舊版本中打開設定頁面，點擊引繼碼管理，建立引繼碼後將代碼輸入下方", Locale.JA_JP to "旧バージョンで設定を開き、引き継ぎコード管理からコードを作成して下に入力してください"),
-        "selfTalkWelcome" to mapOf(Locale.ZH_CN to "我有点讨厌自说自话...", Locale.ZH_HK to "我有點討厭自說自話...", Locale.ZH_TW to "我有點討厭自言自語...", Locale.JA_JP to "独り言は少し嫌いなんだ…"),
+        "selfTalkWelcome" to mapOf(Locale.ZH_CN to "我有点讨厌自说自话...", Locale.ZH_HK to "我有點討厭自說自話...", Locale.ZH_TW to "我有點討言自語...", Locale.JA_JP to "独り言は少し嫌いなんだ…"),
         "previousAnswer" to mapOf(
-            Locale.ZH_CN to "\u4E0A\u4E00\u6761\u56DE\u7B54",
-            Locale.ZH_HK to "\u4E0A\u4E00\u500B\u56DE\u7B54",
-            Locale.ZH_TW to "\u4E0A\u4E00\u500B\u56DE\u7B54",
-            Locale.JA_JP to "\u524D\u306E\u56DE\u7B54"
+            Locale.ZH_CN to "上一条回答",
+            Locale.ZH_HK to "上一個回答",
+            Locale.ZH_TW to "上一個回答",
+            Locale.JA_JP to "前の回答"
         ),
         "nextAnswer" to mapOf(
-            Locale.ZH_CN to "\u4E0B\u4E00\u6761\u56DE\u7B54",
-            Locale.ZH_HK to "\u4E0B\u4E00\u500B\u56DE\u7B54",
-            Locale.ZH_TW to "\u4E0B\u4E00\u500B\u56DE\u7B54",
-            Locale.JA_JP to "\u6B21\u306E\u56DE\u7B54"
+            Locale.ZH_CN to "下一条回答",
+            Locale.ZH_HK to "下一個回答",
+            Locale.ZH_TW to "下一個回答",
+            Locale.JA_JP to "次の回答"
         ),
         "editDraft" to mapOf(
-            Locale.ZH_CN to "\u7F16\u8F91\u6D88\u606F",
-            Locale.ZH_HK to "\u7DE8\u8F2F\u8A0A\u606F",
-            Locale.ZH_TW to "\u7DE8\u8F2F\u8A0A\u606F",
-            Locale.JA_JP to "\u30E1\u30C3\u30BB\u30FC\u30B8\u3092\u7DE8\u96C6"
+            Locale.ZH_CN to "编辑消息",
+            Locale.ZH_HK to "編輯訊息",
+            Locale.ZH_TW to "編輯訊息",
+            Locale.JA_JP to "メッセージを編集"
         ),
     )
 }

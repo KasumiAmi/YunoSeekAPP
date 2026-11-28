@@ -8,11 +8,12 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.TurnUsageBreakdownDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
 import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.SyncRepository
 import asia.ownbangdream.yunoseek.data.usage.TokenUsageRepository
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -25,19 +26,21 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelStreamingTest {
@@ -47,6 +50,7 @@ class ChatViewModelStreamingTest {
     private val repo: ChatRepository = mock()
     private val settings: SettingsRepository = mock()
     private val tokenUsage: TokenUsageRepository = mock()
+    private val syncRepo: SyncRepository = mock()
 
     @BeforeEach
     fun setUp() {
@@ -58,14 +62,18 @@ class ChatViewModelStreamingTest {
         Dispatchers.resetMain()
     }
 
-    private suspend fun TestScope.setupViewModelWithConversation(reasoningEnabled: Boolean = false): ChatViewModel {
+    private suspend fun TestScope.setupViewModelWithConversation(
+        reasoningEnabled: Boolean = false
+    ): ChatViewModel {
         whenever(repo.createConversation("yuno")).thenReturn("conv-1")
         whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeMessagesWithAttachments(any())).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
-        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(reasoningEnabled = reasoningEnabled)))
+        whenever(settings.settingsFlow).thenReturn(
+            MutableStateFlow(Settings(reasoningEnabled = reasoningEnabled))
+        )
 
-        val vm = ChatViewModel(repo, settings)
+        val vm = ChatViewModel(repo, settings, syncRepository = syncRepo)
         advanceUntilIdle()
 
         vm.newConversation()
@@ -75,32 +83,41 @@ class ChatViewModelStreamingTest {
     }
 
     @Test
-    fun `sendMessage creates user and assistant messages, streams deltas`() = runTest(dispatcher) {
-        val vm = setupViewModelWithConversation()
+    fun `sendMessage creates user and assistant messages, finalizes streamed response`() =
+        runTest(dispatcher) {
+            val vm = setupViewModelWithConversation()
 
-        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
-        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
-        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
-            flowOf(SseEvent.Delta("Hello"), SseEvent.Delta(" World"), SseEvent.Done)
-        )
+            whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+            whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+            whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+            whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+                flowOf(SseEvent.Delta("Hello"), SseEvent.Delta(" World"), SseEvent.Done)
+            )
 
-        vm.sendMessage("Hi")
-        advanceUntilIdle()
+            vm.sendMessage("Hi")
+            advanceUntilIdle()
 
-        verify(repo).createMessage("conv-1", MessageRole.USER, "Hi")
-        verify(repo).createMessage("conv-1", MessageRole.ASSISTANT, "")
-        val requestCaptor = argumentCaptor<ChatRequestDto>()
-        verify(repo).chatStream(requestCaptor.capture())
-        val encodedRequest = requestJson.encodeToString(
-            ChatRequestDto.serializer(),
-            requestCaptor.firstValue
-        )
-        assertThat(encodedRequest).contains("\"vision\":false")
-        // Throttled flush: final content must be persisted via setMessageContent
-        verify(repo, atLeast(1)).setMessageContent("msg-ai", "Hello World")
-        verify(repo).updateMessageStreaming("msg-ai", false)
-    }
+            verify(repo).createMessage("conv-1", MessageRole.USER, "Hi")
+            verify(repo).createMessage("conv-1", MessageRole.ASSISTANT, "")
+            val requestCaptor = argumentCaptor<ChatRequestDto>()
+            verify(repo).chatStream(requestCaptor.capture())
+            assertThat(requestCaptor.firstValue.conversationId).isEqualTo("conv-1")
+            assertThat(requestCaptor.firstValue.locale).isEqualTo("zh-CN")
+            val encodedRequest = requestJson.encodeToString(
+                ChatRequestDto.serializer(),
+                requestCaptor.firstValue
+            )
+            assertThat(encodedRequest).contains("\"vision\":false")
+            verify(repo).finalizeMessage(
+                id = eq("msg-ai"),
+                content = eq("Hello World"),
+                reasoning = eq(null),
+                searchResults = eq(null),
+                usageJson = eq(null),
+                isStreaming = eq(false)
+            )
+            verify(repo).updateMessageStreaming("msg-ai", false)
+        }
 
     @Test
     fun `first completed response replaces default conversation title`() = runTest(dispatcher) {
@@ -123,24 +140,25 @@ class ChatViewModelStreamingTest {
     }
 
     @Test
-    fun `title generation failure does not turn a completed chat into an error`() = runTest(dispatcher) {
-        val vm = setupViewModelWithConversation()
+    fun `title generation failure does not turn a completed chat into an error`() =
+        runTest(dispatcher) {
+            val vm = setupViewModelWithConversation()
 
-        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
-        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
-        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
-            flowOf(SseEvent.Delta("Hello"), SseEvent.Done)
-        )
-        whenever(repo.summarizeConversation("Hi", "zh-CN"))
-            .thenThrow(RuntimeException("title service unavailable"))
+            whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+            whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+            whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+            whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+                flowOf(SseEvent.Delta("Hello"), SseEvent.Done)
+            )
+            whenever(repo.summarizeConversation("Hi", "zh-CN"))
+                .thenThrow(RuntimeException("title service unavailable"))
 
-        vm.sendMessage("Hi")
-        advanceUntilIdle()
+            vm.sendMessage("Hi")
+            advanceUntilIdle()
 
-        assertThat(vm.uiState.value.error).isNull()
-        verify(repo, never()).updateConversationTitle(any(), any())
-    }
+            assertThat(vm.uiState.value.error).isNull()
+            verify(repo, never()).updateConversationTitle(any(), any())
+        }
 
     @Test
     fun `sendMessage persists attachments and sends multimodal history`() = runTest(dispatcher) {
@@ -188,7 +206,7 @@ class ChatViewModelStreamingTest {
             ChatRequestDto.serializer(),
             requestCaptor.firstValue
         )
-        assertThat(encodedRequest).contains("\"vision\":true")
+        assertThat(encodedRequest).contains("\"vision\":false")
     }
 
     @Test
@@ -238,29 +256,36 @@ class ChatViewModelStreamingTest {
             ChatRequestDto.serializer(),
             requestCaptor.firstValue
         )
-        assertThat(encodedRequest).contains("\"vision\":true")
+        assertThat(encodedRequest).contains("\"vision\":false")
     }
 
     @Test
-    fun `sendMessage with reasoning delta appends to reasoning field`() = runTest(dispatcher) {
-        val vm = setupViewModelWithConversation(reasoningEnabled = true)
+    fun `sendMessage with reasoning delta persists reasoning field on finalize`() =
+        runTest(dispatcher) {
+            val vm = setupViewModelWithConversation(reasoningEnabled = true)
 
-        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
-        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
-        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
-            flowOf(SseEvent.ReasoningDelta("thinking..."), SseEvent.Done)
-        )
+            whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+            whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+            whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+            whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+                flowOf(SseEvent.ReasoningDelta("thinking..."), SseEvent.Done)
+            )
 
-        vm.sendMessage("Hi")
-        advanceUntilIdle()
+            vm.sendMessage("Hi")
+            advanceUntilIdle()
 
-        // Throttled flush: final reasoning must be persisted via setMessageReasoning
-        verify(repo, atLeast(1)).setMessageReasoning("msg-ai", "thinking...")
-    }
+            verify(repo).finalizeMessage(
+                id = eq("msg-ai"),
+                content = eq(""),
+                reasoning = eq("thinking..."),
+                searchResults = eq(null),
+                usageJson = eq(null),
+                isStreaming = eq(false)
+            )
+        }
 
     @Test
-    fun `sendMessage with reasoning disabled does not persist reasoning delta`() = runTest(dispatcher) {
+    fun `sendMessage with reasoning disabled ignores reasoning delta`() = runTest(dispatcher) {
         val vm = setupViewModelWithConversation()
 
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
@@ -274,24 +299,33 @@ class ChatViewModelStreamingTest {
         advanceUntilIdle()
 
         verify(repo, never()).setMessageReasoning(any(), any())
+        verify(repo, never()).finalizeMessage(any(), any(), any(), any(), any(), any())
     }
 
     @Test
-    fun `sendMessage with search results sets searchResults`() = runTest(dispatcher) {
-        val vm = setupViewModelWithConversation()
+    fun `sendMessage with search results persists searchResults on finalize`() =
+        runTest(dispatcher) {
+            val vm = setupViewModelWithConversation()
 
-        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
-        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
-        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
-        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
-            flowOf(SseEvent.SearchResults("[{\"url\":\"x\"}]"), SseEvent.Done)
-        )
+            whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+            whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+            whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+            whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+                flowOf(SseEvent.SearchResults("[{\"url\":\"x\"}]"), SseEvent.Done)
+            )
 
-        vm.sendMessage("Hi")
-        advanceUntilIdle()
+            vm.sendMessage("Hi")
+            advanceUntilIdle()
 
-        verify(repo).setMessageSearchResults("msg-ai", "[{\"url\":\"x\"}]")
-    }
+            verify(repo).finalizeMessage(
+                id = eq("msg-ai"),
+                content = eq(""),
+                reasoning = eq(null),
+                searchResults = eq("[{\"url\":\"x\"}]"),
+                usageJson = eq(null),
+                isStreaming = eq(false)
+            )
+        }
 
     @Test
     fun `sendMessage updates conversation preview`() = runTest(dispatcher) {
@@ -317,20 +351,24 @@ class ChatViewModelStreamingTest {
         whenever(repo.createConversation("yuno")).thenReturn("conv-1")
         whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
-        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(handoffToken = "handoff-a")))
+        whenever(settings.settingsFlow).thenReturn(
+            MutableStateFlow(Settings(handoffToken = "handoff-a"))
+        )
         whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
         whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
         whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
-        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Delta("answer"), SseEvent.Done))
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(SseEvent.Delta("answer"), SseEvent.Done)
+        )
 
-        val vm = ChatViewModel(repo, settings)
+        val vm = ChatViewModel(repo, settings, syncRepository = syncRepo)
         advanceUntilIdle()
         vm.sendMessage("Hi")
         advanceUntilIdle()
 
-        val order = inOrder(repo)
+        val order = inOrder(repo, syncRepo)
         order.verify(repo).updateMessageStreaming("msg-ai", false)
-        order.verify(repo).syncHandoff("handoff-a")
+        order.verify(syncRepo).syncHandoff("handoff-a")
     }
 
     @Test
@@ -351,21 +389,25 @@ class ChatViewModelStreamingTest {
         whenever(repo.createConversation("yuno")).thenReturn("conv-1")
         whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(listOf(target)))
         whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
-        whenever(settings.settingsFlow).thenReturn(MutableStateFlow(Settings(handoffToken = "handoff-a")))
+        whenever(settings.settingsFlow).thenReturn(
+            MutableStateFlow(Settings(handoffToken = "handoff-a"))
+        )
         whenever(repo.startNewMessageVersion("msg-ai")).thenReturn(1)
         whenever(repo.getMessagesForRetry("conv-1", "msg-ai")).thenReturn(emptyList())
-        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(flowOf(SseEvent.Delta("answer"), SseEvent.Done))
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(SseEvent.Delta("answer"), SseEvent.Done)
+        )
 
-        val vm = ChatViewModel(repo, settings)
+        val vm = ChatViewModel(repo, settings, syncRepository = syncRepo)
         advanceUntilIdle()
         vm.selectConversation("conv-1")
         advanceUntilIdle()
         vm.retryMessage("msg-ai")
         advanceUntilIdle()
 
-        val order = inOrder(repo)
+        val order = inOrder(repo, syncRepo)
         order.verify(repo).updateMessageStreaming("msg-ai", false)
-        order.verify(repo).syncHandoff("handoff-a")
+        order.verify(syncRepo).syncHandoff("handoff-a")
     }
 
     @Test
@@ -383,12 +425,11 @@ class ChatViewModelStreamingTest {
         )
 
         vm.sendMessage("Hi")
-        // Do NOT advance — call stopStreaming immediately so the stream job is cancelled
         vm.stopStreaming()
         advanceUntilIdle()
 
         assertThat(vm.uiState.value.isStreaming).isFalse()
-        verify(repo, never()).setMessageContent(any(), any())
+        verify(repo, never()).finalizeMessage(any(), any(), any(), any(), any(), any())
     }
 
     @Test
@@ -407,7 +448,7 @@ class ChatViewModelStreamingTest {
 
         assertThat(vm.uiState.value.error).isEqualTo("network error")
         assertThat(vm.uiState.value.isStreaming).isFalse()
-        verify(repo).updateMessageStreaming("msg-ai", false)
+        verify(repo, atLeast(1)).updateMessageStreaming("msg-ai", false)
         verify(repo, never()).summarizeConversation(any(), any())
     }
 
@@ -420,7 +461,7 @@ class ChatViewModelStreamingTest {
             whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
             whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
             whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
-                flow<SseEvent> { throw RuntimeException("stream exploded") }
+                flow { throw RuntimeException("stream exploded") }
             )
 
             vm.sendMessage("Hi")
@@ -428,9 +469,8 @@ class ChatViewModelStreamingTest {
 
             assertThat(vm.uiState.value.error).isEqualTo("stream exploded")
             assertThat(vm.uiState.value.isStreaming).isFalse()
-            // finally block must clear the isStreaming column even on exception
             verify(repo).updateMessageStreaming("msg-ai", true)
-            verify(repo).updateMessageStreaming("msg-ai", false)
+            verify(repo, atLeast(1)).updateMessageStreaming("msg-ai", false)
         }
 
     @Test
@@ -459,5 +499,41 @@ class ChatViewModelStreamingTest {
         advanceUntilIdle()
 
         verify(tokenUsage).add("handoff-a", 19)
+    }
+
+    @Test
+    fun turnUsageEventPersistsUsageJsonAndFeedsTokenUsageBucket() = runTest(dispatcher) {
+        whenever(repo.createConversation("yuno")).thenReturn("conv-1")
+        whenever(repo.observeMessagesWithAttachments("conv-1")).thenReturn(flowOf(emptyList()))
+        whenever(repo.observeActiveConversations()).thenReturn(flowOf(emptyList()))
+        whenever(settings.settingsFlow).thenReturn(
+            MutableStateFlow(Settings(handoffToken = "handoff-a"))
+        )
+        whenever(repo.createMessage("conv-1", MessageRole.USER, "Hi")).thenReturn("msg-user")
+        whenever(repo.createMessage("conv-1", MessageRole.ASSISTANT, "")).thenReturn("msg-ai")
+        whenever(repo.getMessagesWithAttachments("conv-1")).thenReturn(emptyList())
+        val usageRaw = """{"period":"offpeak","totalTokens":88,"totalCostCny":0.0012}"""
+        whenever(repo.chatStream(any<ChatRequestDto>())).thenReturn(
+            flowOf(
+                SseEvent.Delta("answer"),
+                SseEvent.TurnUsage(usageRaw, TurnUsageBreakdownDto(totalTokens = 88L, totalCostCny = 0.0012)),
+                SseEvent.Done
+            )
+        )
+
+        val vm = ChatViewModel(repo, settings, tokenUsage)
+        advanceUntilIdle()
+        vm.sendMessage("Hi")
+        advanceUntilIdle()
+
+        verify(repo).finalizeMessage(
+            id = eq("msg-ai"),
+            content = eq("answer"),
+            reasoning = eq(null),
+            searchResults = eq(null),
+            usageJson = eq(usageRaw),
+            isStreaming = eq(false)
+        )
+        verify(tokenUsage).add("handoff-a", 88L)
     }
 }

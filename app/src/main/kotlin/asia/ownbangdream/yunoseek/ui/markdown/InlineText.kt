@@ -1,31 +1,17 @@
 package asia.ownbangdream.yunoseek.ui.markdown
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 
-/**
- * Converts a list of [MdInline] nodes into an [AnnotatedString] using the
- * provided [style]. Pure function — no Composable dependency.
- *
- * Conversion rules:
- * - [MdInline.Text]        → append text directly.
- * - [MdInline.Emphasis]    → italic SpanStyle, recurse children.
- * - [MdInline.Strong]      → bold SpanStyle, recurse children.
- * - [MdInline.Code]        → monospace + [MarkdownStyle.codeBackground] SpanStyle.
- * - [MdInline.Link]        → push "URL" annotation, [MarkdownStyle.linkColor]
- *                            + underline SpanStyle, recurse children, pop.
- * - [MdInline.Image]       → italic muted text showing "[alt]".
- * - [MdInline.LineBreak]   → "\n" if hard, " " if soft.
- * - [MdInline.MathInline]  → legacy monospace fallback; math-bearing blocks are
- *                            routed to the local KaTeX WebView by MarkdownRenderer.
- * - [MdInline.HtmlInline]  → append raw html.
- */
 fun inlineToAnnotatedString(
     inlines: List<MdInline>,
     style: MarkdownStyle = defaultTestStyle()
@@ -68,16 +54,19 @@ private fun AnnotatedString.Builder.appendInline(
         }
 
         is MdInline.Link -> {
-            pushStringAnnotation("URL", inline.url)
-            withStyle(
-                SpanStyle(
-                    color = style.linkColor,
-                    textDecoration = TextDecoration.Underline
+            withLink(
+                LinkAnnotation.Url(
+                    url = inline.url,
+                    styles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = style.linkColor,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    )
                 )
             ) {
                 inline.inlines.forEach { appendInline(it, style) }
             }
-            pop()
         }
 
         is MdInline.Image -> withStyle(

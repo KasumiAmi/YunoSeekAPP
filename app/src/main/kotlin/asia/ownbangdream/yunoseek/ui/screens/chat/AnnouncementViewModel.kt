@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
-import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.AnnouncementRepository
 import asia.ownbangdream.yunoseek.ui.components.announcementIdentity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,7 +31,7 @@ data class AnnouncementUiState(
 
 @HiltViewModel
 class AnnouncementViewModel @Inject constructor(
-    private val chatRepository: ChatRepository,
+    private val announcementRepository: AnnouncementRepository,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
@@ -69,10 +69,10 @@ class AnnouncementViewModel @Inject constructor(
                     announcementIdentity(current.announcement) != settings.announcementSeen
             )
         }.stateIn(
-        viewModelScope,
-        SharingStarted.Eagerly,
-        AnnouncementUiState()
-    )
+            viewModelScope,
+            SharingStarted.Eagerly,
+            AnnouncementUiState()
+        )
 
     fun refresh() {
         viewModelScope.launch { refreshNow() }
@@ -105,7 +105,7 @@ class AnnouncementViewModel @Inject constructor(
         refreshMutex.withLock {
             loading.value = true
             try {
-                val next = chatRepository.getAnnouncement().toAnnouncementHistory()
+                val next = announcementRepository.getAnnouncement().toAnnouncementHistory()
                 val previousIdentity = announcementIdentity(announcementHistory.value.firstOrNull())
                 val nextIdentity = announcementIdentity(next.firstOrNull())
                 announcementHistory.value = next
@@ -128,5 +128,4 @@ class AnnouncementViewModel @Inject constructor(
             }
         }
     }
-
 }

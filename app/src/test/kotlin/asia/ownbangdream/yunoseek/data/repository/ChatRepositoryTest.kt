@@ -1,43 +1,40 @@
-// app/src/test/kotlin/asia/ownbangdream/yunoseek/data/repository/ChatRepositoryTest.kt
 package asia.ownbangdream.yunoseek.data.repository
 
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.YunoSeekDatabase
-import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
-import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
+import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.ChatRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffCreateResponseDto
-import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffDeletionDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffSyncResponseDto
-import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
-import asia.ownbangdream.yunoseek.data.remote.dto.ChatMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.SummarizeResponseDto
 import asia.ownbangdream.yunoseek.data.remote.sse.SseEvent
-import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
-import java.time.Instant
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.Dispatchers
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.BufferedSource
 import okio.Source
 import okio.Timeout
 import okio.buffer
-import okhttp3.OkHttpClient
-import okhttp3.ResponseBody
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -54,6 +51,7 @@ class ChatRepositoryTest {
     private lateinit var settings: SettingsRepository
     private lateinit var api: FakeApi
     private lateinit var repo: ChatRepository
+    private lateinit var syncRepo: SyncRepository
 
     @Before
     fun setUp() {
@@ -64,7 +62,8 @@ class ChatRepositoryTest {
         ).allowMainThreadQueries().build()
         settings = SettingsRepository(context, name = "chat_repo_test_${System.nanoTime()}")
         api = FakeApi()
-        repo = ChatRepository(database, settings, api, OkHttpClient())
+        repo = ChatRepository(database, settings, api)
+        syncRepo = SyncRepository(database, settings, api)
     }
 
     @After
@@ -117,7 +116,7 @@ class ChatRepositoryTest {
     @Test
     fun `observeArchivedConversations returns only archived`(): Unit = runTest {
         val id1 = repo.createConversation("yuno")
-        val id2 = repo.createConversation("miyako")
+        repo.createConversation("miyako")
         repo.archiveConversation(id1)
 
         val archived = repo.observeArchivedConversations().first()
@@ -127,7 +126,7 @@ class ChatRepositoryTest {
 
     @Test
     fun `searchConversations delegates to dao`(): Unit = runTest {
-        repo.createConversation("yuno") // 默认 title 为 "New Conversation"
+        repo.createConversation("yuno")
         val id = repo.createConversation("yuno")
         database.conversationDao().upsert(
             database.conversationDao().getById(id)!!.copy(title = "Kotlin Talk")
@@ -287,7 +286,7 @@ class ChatRepositoryTest {
         val cid = repo.createConversation("yuno")
         repo.createMessage(cid, MessageRole.USER, "Hello")
 
-        repo.pushHandoff("tok-123")
+        syncRepo.pushHandoff("tok-123")
 
         assertThat(api.pushHandoffCalls).hasSize(1)
         val request = api.pushHandoffCalls.last()
@@ -308,7 +307,7 @@ class ChatRepositoryTest {
             )
         )
 
-        repo.pullHandoff("tok-456")
+        syncRepo.pullHandoff("tok-456")
 
         assertThat(api.pullHandoffCalls).hasSize(1)
         assertThat(api.pullHandoffCalls.last().token).isEqualTo("tok-456")
@@ -322,19 +321,19 @@ class ChatRepositoryTest {
     }
 
     @Test
-    fun `pullHandoff imports a Web preview attachment`() : Unit = runTest {
+    fun `pullHandoff imports a Web preview attachment`(): Unit = runTest {
         api.handoffPayload = HandoffPayloadDto(
             conversations = listOf(
-                asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto(
+                HandoffConversationDto(
                     id = "web-conv",
                     updatedAt = 2000L,
                     messages = listOf(
-                        asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto(
+                        HandoffMessageDto(
                             id = "web-msg",
                             role = "user",
                             content = "image",
                             attachments = listOf(
-                                asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto(
+                                HandoffAttachmentDto(
                                     type = "image/png",
                                     name = "image.png",
                                     url = "data:image/png;base64,AAAA",
@@ -347,7 +346,7 @@ class ChatRepositoryTest {
             )
         )
 
-        repo.pullHandoff("tok-web")
+        syncRepo.pullHandoff("tok-web")
 
         val message = database.messageDao().getByConversation("web-conv").single()
         assertThat(message.role).isEqualTo(MessageRole.USER)
@@ -356,7 +355,7 @@ class ChatRepositoryTest {
     }
 
     @Test
-    fun `deleting a conversation persists a handoff tombstone`() : Unit = runTest {
+    fun `deleting a conversation persists a handoff tombstone`(): Unit = runTest {
         val id = repo.createConversation("yuno")
         repo.deleteConversation(id)
 
@@ -365,13 +364,13 @@ class ChatRepositoryTest {
     }
 
     @Test
-    fun `pullHandoff applies a remote deletion tombstone`() : Unit = runTest {
+    fun `pullHandoff applies a remote deletion tombstone`(): Unit = runTest {
         val id = repo.createConversation("yuno")
         api.handoffPayload = HandoffPayloadDto(
             deletedConversations = listOf(HandoffDeletionDto(id = id, deletedAt = Long.MAX_VALUE))
         )
 
-        repo.pullHandoff("tok-delete")
+        syncRepo.pullHandoff("tok-delete")
 
         assertThat(database.conversationDao().getById(id)).isNull()
     }
@@ -390,7 +389,7 @@ class ChatRepositoryTest {
             )
         )
 
-        repo.syncHandoff("tok-sync")
+        syncRepo.syncHandoff("tok-sync")
 
         val request = api.pullHandoffCalls.last()
         assertThat(request.token).isEqualTo("tok-sync")
@@ -412,7 +411,7 @@ class ChatRepositoryTest {
             )
         )
 
-        repo.pushHandoff("tok-push")
+        syncRepo.pushHandoff("tok-push")
 
         assertThat(database.conversationDao().getById("merged-1")).isNotNull
         assertThat(database.messageDao().getByConversation("merged-1")).hasSize(1)
@@ -420,13 +419,12 @@ class ChatRepositoryTest {
 
     @Test
     fun `setHandoffToken persists token via settings`(): Unit = runTest {
-        repo.setHandoffToken("new-token")
+        syncRepo.setHandoffToken("new-token")
         val settings = settings.settingsFlow.first()
         assertThat(settings.handoffToken).isEqualTo("new-token")
     }
 }
 
-/** 测试用 Fake YunoSeekApi。 */
 private fun streamingResponseBody(
     firstChunk: ByteArray,
     secondChunk: ByteArray,
@@ -474,6 +472,7 @@ private class FakeApi : YunoSeekApi {
 
     override suspend fun getConfig() = throw NotImplementedError()
     override suspend fun getModelHealth() = throw NotImplementedError()
+    override suspend fun connectionPing(): retrofit2.Response<Unit> = retrofit2.Response.success(Unit)
     override suspend fun chatStream(request: ChatRequestDto): ResponseBody = chatStreamBody
     override suspend fun summarize(request: SummarizeRequestDto): SummarizeResponseDto {
         summarizeCalls.add(request)
@@ -494,13 +493,12 @@ private class FakeApi : YunoSeekApi {
     override suspend fun getAnnouncement() = throw NotImplementedError()
 }
 
-/** 测试用 HandoffPayloadDto 构造工具。 */
 private object HandoffPayloadDtoFixtures {
     fun conversationDto(
         id: String = "c1",
         msgId: String = "m1",
         attId: String = "a1"
-    ) = asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto(
+    ) = HandoffConversationDto(
         id = id,
         title = "Imported",
         profileKey = "yuno",
@@ -511,7 +509,7 @@ private object HandoffPayloadDtoFixtures {
         lastMessagePreview = "preview",
         tokenCount = 50L,
         messages = listOf(
-            asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto(
+            HandoffMessageDto(
                 id = msgId,
                 role = "USER",
                 content = "Hi",
@@ -520,7 +518,7 @@ private object HandoffPayloadDtoFixtures {
                 isStreaming = false,
                 searchResults = null,
                 attachments = listOf(
-                    asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto(
+                    HandoffAttachmentDto(
                         id = attId,
                         type = "IMAGE",
                         base64String = "base64",

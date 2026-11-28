@@ -3,12 +3,9 @@ package asia.ownbangdream.yunoseek.data.remote
 
 import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
-import okhttp3.Interceptor
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -16,11 +13,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 /**
- * 网络客户端工厂（spec 6.3）。
- *
- * - `createApiClient`：Retrofit + kotlinx.serialization 转换器
- * - `createSseClient`：SSE 流式读取（connect 10s / read 30s / write 15s）
- * - `createShortTimeoutClient`：模型健康检查等短超时（connect 5s / read 8s / write 5s）
+ * Network client factory with non-blocking session auth and per-endpoint timeout profiles.
  */
 object NetworkClient {
 
@@ -38,9 +31,7 @@ object NetworkClient {
         private val repository: AuthSessionRepository
     ) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
-            val token = runBlocking(Dispatchers.IO) {
-                repository.session.first()?.accessToken?.trim()?.takeIf { it.isNotEmpty() }
-            }
+            val token = repository.currentAccessToken()
             val request = if (token == null) {
                 chain.request()
             } else {
@@ -52,29 +43,55 @@ object NetworkClient {
         }
     }
 
+    /**
+     * Align OkHttp timeouts per endpoint with server.js behavior:
+     * - `/api/chat`: 240s read timeout (deep reasoning + primary/fallback failover)
+     * - `/api/model-health`, `/api/connection-ping`: 8s read timeout
+     */
+    private class EndpointTimeoutInterceptor : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+            val request = chain.request()
+            val path = request.url.encodedPath
+            val adjusted = when {
+                path.endsWith("/api/chat") -> chain
+                    .withConnectTimeout(15, TimeUnit.SECONDS)
+                    .withReadTimeout(240, TimeUnit.SECONDS)
+                    .withWriteTimeout(30, TimeUnit.SECONDS)
+                path.endsWith("/api/model-health") || path.endsWith("/api/connection-ping") -> chain
+                    .withConnectTimeout(5, TimeUnit.SECONDS)
+                    .withReadTimeout(8, TimeUnit.SECONDS)
+                    .withWriteTimeout(5, TimeUnit.SECONDS)
+                else -> chain
+            }
+            return adjusted.proceed(request)
+        }
+    }
+
     private fun authenticatedClient(
         client: OkHttpClient,
         repository: AuthSessionRepository?
-    ): OkHttpClient = repository?.let {
-        client.newBuilder()
-            .addInterceptor(AuthSessionInterceptor(it))
-            .build()
-    } ?: client
+    ): OkHttpClient {
+        val builder = client.newBuilder().addInterceptor(EndpointTimeoutInterceptor())
+        if (repository != null) {
+            builder.addInterceptor(AuthSessionInterceptor(repository))
+        }
+        return builder.build()
+    }
 
-    /**
-     * 创建 SSE 长连接 OkHttpClient（connect 10s / read 30s / write 15s）。
-     */
-    fun createSseClient(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
+    fun createDefaultClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .addInterceptor(loggingInterceptor)
         .build()
 
-    /**
-     * 创建短超时 OkHttpClient（connect 5s / read 8s / write 5s），
-     * 用于 model-health 等快速请求。
-     */
+    fun createSseClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(240, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
     fun createShortTimeoutClient(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -82,15 +99,15 @@ object NetworkClient {
         .addInterceptor(loggingInterceptor)
         .build()
 
-    /**
-     * 创建 YunoSeekApi 实例。
-     *
-     * @param baseUrl 服务端 base URL（必须以 `/` 结尾）
-     * @param client 自定义 OkHttpClient（默认使用 SSE 客户端，常规请求也复用）
-     */
+    fun createDownloadClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.SECONDS)
+        .writeTimeout(0, TimeUnit.SECONDS)
+        .build()
+
     fun createApiClient(
         baseUrl: String,
-        client: OkHttpClient = createSseClient(),
+        client: OkHttpClient = createDefaultClient(),
         authSessionRepository: AuthSessionRepository? = null
     ): YunoSeekApi {
         val contentType = "application/json".toMediaType()
@@ -105,7 +122,7 @@ object NetworkClient {
     fun <T> createJsonApiClient(
         baseUrl: String,
         service: Class<T>,
-        client: OkHttpClient = createShortTimeoutClient(),
+        client: OkHttpClient = createDefaultClient(),
         authSessionRepository: AuthSessionRepository? = null
     ): T {
         val contentType = "application/json".toMediaType()

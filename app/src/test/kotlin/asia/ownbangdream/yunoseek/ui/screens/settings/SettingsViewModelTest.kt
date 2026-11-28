@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
-import asia.ownbangdream.yunoseek.data.repository.ModelUsageRepository
+import asia.ownbangdream.yunoseek.data.repository.ModelHealthRepository
 import asia.ownbangdream.yunoseek.data.repository.ModelUsageState
 import asia.ownbangdream.yunoseek.i18n.Locale
 import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
@@ -85,12 +85,24 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `toggleLiquidGlass flips boolean`() = runTest(dispatcher) {
-        fakeRepo.settings.value = Settings(liquidGlassEnabled = true)
+    fun `toggleDynamicColor flips boolean`() = runTest(dispatcher) {
+        fakeRepo.settings.value = Settings(dynamicColorEnabled = true)
         val vm = SettingsViewModel(fakeRepo)
         advanceUntilIdle()
-        vm.toggleLiquidGlass(); advanceUntilIdle()
-        assertThat(fakeRepo.settings.value.liquidGlassEnabled).isFalse()
+        vm.toggleDynamicColor(); advanceUntilIdle()
+        assertThat(fakeRepo.settings.value.dynamicColorEnabled).isFalse()
+    }
+
+    @Test
+    fun `setDynamicColorEnabled updates setting`() = runTest(dispatcher) {
+        fakeRepo.settings.value = Settings(dynamicColorEnabled = false)
+        val vm = SettingsViewModel(fakeRepo)
+        advanceUntilIdle()
+
+        vm.setDynamicColorEnabled(true)
+        advanceUntilIdle()
+
+        assertThat(fakeRepo.settings.value.dynamicColorEnabled).isTrue()
     }
 
     @Test
@@ -112,19 +124,21 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun modelUsageRefreshDelegatesToRepositoryAndExposesState() = runTest(dispatcher) {
-        val usageRepository: ModelUsageRepository = mock()
+    fun modelUsageRefreshAndLatencyDelegateToHealthRepository() = runTest(dispatcher) {
+        val healthRepository: ModelHealthRepository = mock()
         val usageState = MutableStateFlow(ModelUsageState(totalTokens = 1_234))
-        whenever(usageRepository.state).thenReturn(usageState)
+        whenever(healthRepository.state).thenReturn(usageState)
 
-        val vm = SettingsViewModel(fakeRepo, usageRepository)
+        val vm = SettingsViewModel(fakeRepo, healthRepository)
         advanceUntilIdle()
         assertThat(vm.modelUsage.value.totalTokens).isEqualTo(1_234)
 
         vm.refreshModelUsage()
+        vm.measureLatency()
         advanceUntilIdle()
 
-        verify(usageRepository).refresh()
+        verify(healthRepository).refresh()
+        verify(healthRepository).measureRttMs()
     }
 }
 
@@ -137,5 +151,7 @@ private class FakeSettingsRepository(
     override suspend fun setLocale(value: Locale) { settings.value = settings.value.copy(locale = value) }
     override suspend fun setReasoningEnabled(value: Boolean) { settings.value = settings.value.copy(reasoningEnabled = value) }
     override suspend fun setWebSearchEnabled(value: Boolean) { settings.value = settings.value.copy(webSearchEnabled = value) }
-    override suspend fun setLiquidGlassEnabled(value: Boolean) { settings.value = settings.value.copy(liquidGlassEnabled = value) }
+    override suspend fun setDynamicColorEnabled(value: Boolean) {
+        settings.value = settings.value.copy(dynamicColorEnabled = value)
+    }
 }

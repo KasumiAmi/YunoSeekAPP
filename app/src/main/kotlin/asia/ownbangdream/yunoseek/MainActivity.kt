@@ -4,15 +4,15 @@ package asia.ownbangdream.yunoseek
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
+import android.net.Uri
 import android.os.Build
-import android.widget.Toast
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -26,118 +26,53 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
-import asia.ownbangdream.yunoseek.BuildConfig
-import asia.ownbangdream.yunoseek.data.apk.ApkDownloader
 import asia.ownbangdream.yunoseek.data.apk.createApkInstallIntent
-import asia.ownbangdream.yunoseek.data.auth.AuthProviderLaunch
-import asia.ownbangdream.yunoseek.data.auth.AuthSession
-import asia.ownbangdream.yunoseek.data.auth.AuthSessionRepository
-import asia.ownbangdream.yunoseek.data.auth.AuthSyncCoordinator
-import asia.ownbangdream.yunoseek.data.auth.availableProviders
-import asia.ownbangdream.yunoseek.data.auth.parseAuthCallback
-import asia.ownbangdream.yunoseek.data.auth.toAuthSession
-import asia.ownbangdream.yunoseek.data.datastore.Settings
-import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
-import asia.ownbangdream.yunoseek.data.handoff.HandoffBootstrap
-import asia.ownbangdream.yunoseek.data.handoff.HandoffSyncCoordinator
-import asia.ownbangdream.yunoseek.data.repository.ApkUpdateInfo
-import asia.ownbangdream.yunoseek.data.repository.ApkUpdateRepository
-import asia.ownbangdream.yunoseek.data.repository.shouldShowApkUpdate
-import asia.ownbangdream.yunoseek.data.repository.shouldShowManualApkUpdate
-import asia.ownbangdream.yunoseek.data.repository.ScheduleRepository
-import asia.ownbangdream.yunoseek.data.notification.ScheduleNotificationScheduler
 import asia.ownbangdream.yunoseek.data.notification.ScheduleNotificationContract
 import asia.ownbangdream.yunoseek.data.notification.notificationOpenRoute
-import asia.ownbangdream.yunoseek.data.notification.nextScheduleNotificationPlan
 import asia.ownbangdream.yunoseek.data.notification.notificationPermissionPrompt
-import asia.ownbangdream.yunoseek.data.remote.api.AuthApi
-import asia.ownbangdream.yunoseek.data.remote.dto.AuthProviderDto
-import asia.ownbangdream.yunoseek.i18n.I18n
+import asia.ownbangdream.yunoseek.ui.app.AppSessionViewModel
+import asia.ownbangdream.yunoseek.ui.components.ApkDownloadOverlay
 import asia.ownbangdream.yunoseek.ui.components.AuthAccountDialog
 import asia.ownbangdream.yunoseek.ui.components.NotificationPermissionDialog
 import asia.ownbangdream.yunoseek.ui.components.UpdateCheckStatus
 import asia.ownbangdream.yunoseek.ui.components.UpdateCheckStatusDialog
+import asia.ownbangdream.yunoseek.ui.components.UpdateDialog
 import asia.ownbangdream.yunoseek.ui.navigation.AppNavHost
 import asia.ownbangdream.yunoseek.ui.navigation.Routes
 import asia.ownbangdream.yunoseek.ui.profile.Profiles
 import asia.ownbangdream.yunoseek.ui.screens.Splash
-import asia.ownbangdream.yunoseek.ui.theme.ThemeMode
+import asia.ownbangdream.yunoseek.ui.theme.LocalAppIsDark
 import asia.ownbangdream.yunoseek.ui.theme.YunoSeekTheme
 import asia.ownbangdream.yunoseek.ui.theme.systemBarAppearanceFor
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.isActive
 
-/**
- * 单 Activity 入口（spec 9.1）。
- *
- * 观察 SettingsRepository.settingsFlow，应用主题与 i18n，
- * 承载 AppSplash overlay + AppNavHost。
- */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
-
-    @Inject
-    lateinit var apkUpdateRepository: ApkUpdateRepository
-
-    @Inject
-    lateinit var apkDownloader: ApkDownloader
-
-    @Inject
-    lateinit var handoffBootstrap: HandoffBootstrap
-
-    @Inject
-    lateinit var handoffSyncCoordinator: HandoffSyncCoordinator
-
-    @Inject
-    lateinit var authApi: AuthApi
-
-    @Inject
-    lateinit var authSessionRepository: AuthSessionRepository
-
-    @Inject
-    lateinit var authSyncCoordinator: AuthSyncCoordinator
-
-    @Inject
-    lateinit var scheduleRepository: ScheduleRepository
-
-    @Inject
-    lateinit var scheduleNotificationScheduler: ScheduleNotificationScheduler
-
-    private val consumedAuthTickets = mutableSetOf<String>()
+    private val sessionViewModel: AppSessionViewModel by viewModels()
     private val pendingNotificationRoute = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        notificationOpenRoute(intent)?.let { route ->
-            pendingNotificationRoute.value = route
-            intent?.removeExtra(ScheduleNotificationContract.EXTRA_OPEN_SCHEDULE)
-        }
-        consumeAuthCallbackIntent(intent)
+        extractIntentPayloads(intent)
         enableEdgeToEdge()
         setContent {
-            val settings by settingsRepository.settingsFlow
-                .collectAsStateWithLifecycle(initialValue = Settings())
-            val authSession by authSessionRepository.session
-                .collectAsStateWithLifecycle(initialValue = null)
-            val authError by authSessionRepository.lastError.collectAsStateWithLifecycle()
-            var authProviders by remember { mutableStateOf<List<AuthProviderDto>>(emptyList()) }
+            val settings by sessionViewModel.settings.collectAsStateWithLifecycle()
+            val authSession by sessionViewModel.authSession.collectAsStateWithLifecycle()
+            val authProviders by sessionViewModel.authProviders.collectAsStateWithLifecycle()
+            val authError by sessionViewModel.authError.collectAsStateWithLifecycle()
+            val claimStatus by sessionViewModel.claimStatus.collectAsStateWithLifecycle()
+            val updateState by sessionViewModel.updateState.collectAsStateWithLifecycle()
+            val scheduleFinished by sessionViewModel.scheduleFinished.collectAsStateWithLifecycle()
+
             var showAuthDialog by remember { mutableStateOf(false) }
             var notificationPermissionGranted by remember {
                 mutableStateOf(hasNotificationPermission())
@@ -148,14 +83,8 @@ class MainActivity : ComponentActivity() {
                 notificationPermissionGranted = granted
             }
 
-            LaunchedEffect(Unit) {
-                authProviders = runCatching { authApi.getConfig().availableProviders() }
-                    .getOrDefault(emptyList())
-            }
-
-            // 同步 locale 到 i18n 引擎
             LaunchedEffect(settings.locale) {
-                I18n.setLocale(settings.locale)
+                sessionViewModel.syncLocale(settings.locale)
             }
 
             LaunchedEffect(Unit) {
@@ -164,124 +93,59 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(
-                settings.currentProfileKey,
-                settings.locale,
-                notificationPermissionGranted
-            ) {
-                if (!notificationPermissionGranted) return@LaunchedEffect
-                val schedule = try {
-                    scheduleRepository.getAnimeSchedule()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Throwable) {
-                    return@LaunchedEffect
-                }
-                nextScheduleNotificationPlan(
-                    nowMs = System.currentTimeMillis(),
-                    schedule = schedule,
-                    profileKey = settings.currentProfileKey,
-                    locale = settings.locale
-                )?.let { plan ->
-                    runCatching { scheduleNotificationScheduler.schedule(plan) }
-                }
+            LaunchedEffect(settings.currentProfileKey, settings.locale, notificationPermissionGranted) {
+                sessionViewModel.refreshScheduleNotifications(notificationPermissionGranted)
             }
 
-            LaunchedEffect(Unit) {
-                if (settings.firstLaunch || settings.handoffToken.isNullOrBlank()) {
-                    if (settings.firstLaunch) {
-                        settingsRepository.setFirstLaunch(false)
-                    }
-                    handoffBootstrap.ensureToken()
-                }
-            }
-
-            // Keep cross-device chat state synchronized while the app is in
-            // the foreground. The first attempt is delayed so startup and
-            // splash rendering are not competing with the initial network
-            // requests; repeatOnLifecycle cancels the loop when backgrounded.
             LaunchedEffect(settings.handoffToken, authSession?.accountId) {
                 if (authSession != null) return@LaunchedEffect
                 val token = settings.handoffToken?.trim().orEmpty()
                 if (token.isBlank()) return@LaunchedEffect
-                val effectScope = this
-                val resumeObserver = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        effectScope.launch {
-                            handoffSyncCoordinator.syncIfReady(token)
-                        }
+                this@MainActivity.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    delay(8_000L)
+                    sessionViewModel.syncGuestForeground(token)
+                    while (isActive) {
+                        delay(60_000L)
+                        sessionViewModel.syncGuestForeground(token)
                     }
-                }
-                lifecycle.addObserver(resumeObserver)
-                try {
-                    this@MainActivity.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                        delay(8_000L)
-                        handoffSyncCoordinator.syncIfReady(token)
-                        while (isActive) {
-                            delay(60_000L)
-                            handoffSyncCoordinator.syncIfReady(token)
-                        }
-                    }
-                } finally {
-                    lifecycle.removeObserver(resumeObserver)
                 }
             }
 
-            // Authenticated users use the same account snapshot merge endpoint
-            // as the Web client; guest users keep the existing handoff loop.
             LaunchedEffect(authSession?.accountId) {
                 if (authSession == null) return@LaunchedEffect
                 this@MainActivity.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     delay(8_000L)
-                    authSyncCoordinator.syncIfReady()
+                    sessionViewModel.syncAccountForeground()
                     while (isActive) {
                         delay(60_000L)
-                        authSyncCoordinator.syncIfReady()
+                        sessionViewModel.syncAccountForeground()
                     }
                 }
             }
 
-            // 主题切换提示：themeMode 变化时 Toast 提示用户 UI 正在重启
-            // （key(themeMode) 会丢弃整个 Compose subtree 重建，视觉上有闪烁，提示用户属于预期）
-            // 注意：collectAsStateWithLifecycle 的 initialValue=Settings() 会在首次组合后
-            // 被真实 flow 值替换，因此首次发射必须跳过，否则用户每次冷启动都会看到提示。
-            var prevThemeMode by remember { mutableStateOf<ThemeMode?>(null) }
-            LaunchedEffect(settings.themeMode) {
-                val prev = prevThemeMode
-                prevThemeMode = settings.themeMode
-                if (prev != null && prev != settings.themeMode) {
-                    // 此处处于 LaunchedEffect 协程，不可调用 @Composable 的 t()，
-                    // 直接用非 Composable 的 I18n.t()（locale 已由上面的 LaunchedEffect(settings.locale) 同步）
-                    Toast.makeText(
-                        this@MainActivity,
-                        I18n.t("themeApplying"),
-                        Toast.LENGTH_SHORT
-                    ).show()
+            LaunchedEffect(Unit) {
+                delay(5_000L)
+                if (!BuildConfig.DEBUG) {
+                    val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+                    sessionViewModel.runUpdateCheck(manual = false, abi = abi)
                 }
             }
 
-            val appIsDark = when (settings.themeMode) {
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-            }
-            val systemBarAppearance = systemBarAppearanceFor(appIsDark)
-
             YunoSeekTheme(
                 themeMode = settings.themeMode,
-                profileKey = settings.currentProfileKey
+                profileKey = settings.currentProfileKey,
+                dynamicColor = settings.dynamicColorEnabled
             ) {
+                val appIsDark = LocalAppIsDark.current
+                val systemBarAppearance = systemBarAppearanceFor(appIsDark)
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {
                         isAppearanceLightStatusBars = systemBarAppearance.lightStatusBarIcons
                         isAppearanceLightNavigationBars = systemBarAppearance.lightNavigationBarIcons
                     }
                 }
-                // 主题切换防御：HWUI 在 RenderEffect 活跃时重建渲染管线会导致
-                // SkiaOpenGLPipeline::setSurface: surface=NULL → 永久黑屏（OPPO ColorOS HWUI bug）。
-                // 用 key(themeMode) 强制主题切换时丢弃整个 Compose subtree（含所有 RenderNode/RenderEffect），
-                // 让 HWUI 干净重建，避免旧 RenderEffect 残留导致新 pipeline 无法 attach surface。
-                androidx.compose.runtime.key(settings.themeMode) {
+
+                // Keep NavHost and screen drafts intact across theme changes.
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -298,9 +162,7 @@ class MainActivity : ComponentActivity() {
                             pendingNotificationRoute
                                 .filterNotNull()
                                 .collect { route ->
-                                    navController.navigate(route) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.navigate(route) { launchSingleTop = true }
                                     pendingNotificationRoute.value = null
                                 }
                         }
@@ -317,71 +179,23 @@ class MainActivity : ComponentActivity() {
                                     !settings.notificationPermissionPromptShown
                         }
 
-                        var updateInfo by remember { mutableStateOf<ApkUpdateInfo?>(null) }
-                        var showUpdateDialog by remember { mutableStateOf(false) }
-                        var showUpdateStatusDialog by remember { mutableStateOf(false) }
-                        var downloading by remember { mutableStateOf(false) }
-                        var downloadAttempt by remember { mutableStateOf(0) }
-                        var updateCheckStatus by remember { mutableStateOf(UpdateCheckStatus.IDLE) }
-
-                        val runUpdateCheck: (Boolean) -> Unit = { manual ->
-                            if (updateCheckStatus != UpdateCheckStatus.CHECKING) {
-                                updateCheckStatus = UpdateCheckStatus.CHECKING
-                                showUpdateStatusDialog = false
-                                showUpdateDialog = false
-                                updateInfo = null
-                                lifecycleScope.launch {
-                                    try {
-                                        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
-                                        val info = apkUpdateRepository.checkUpdate(BuildConfig.VERSION_CODE, abi)
-                                        val shouldShow = if (manual) {
-                                            shouldShowManualApkUpdate(info)
-                                        } else {
-                                            shouldShowApkUpdate(info, settings.skippedApkVersionCode)
-                                        }
-                                        if (shouldShow) {
-                                            updateInfo = info
-                                            updateCheckStatus = UpdateCheckStatus.IDLE
-                                            showUpdateDialog = true
-                                        } else if (manual) {
-                                            updateCheckStatus = UpdateCheckStatus.UP_TO_DATE
-                                            showUpdateStatusDialog = true
-                                        } else {
-                                            updateCheckStatus = UpdateCheckStatus.IDLE
-                                        }
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (_: Exception) {
-                                        updateCheckStatus = if (manual) {
-                                            UpdateCheckStatus.FAILED
-                                        } else {
-                                            UpdateCheckStatus.IDLE
-                                        }
-                                        showUpdateStatusDialog = manual
-                                    }
-                                }
-                            }
-                        }
-
-                        val startDestination = Routes.CHAT
                         AppNavHost(
                             navController = navController,
-                            startDestination = startDestination,
+                            startDestination = Routes.CHAT,
                             authSession = authSession,
+                            scheduleFinished = scheduleFinished,
                             onAuthRequest = { showAuthDialog = true },
-                            isCheckingForUpdate = updateCheckStatus == UpdateCheckStatus.CHECKING,
-                            onCheckForUpdate = { runUpdateCheck(true) }
-                        )
-                        if (showSplash) {
-                            val systemDark = isSystemInDarkTheme()
-                            val isDark = when (settings.themeMode) {
-                                ThemeMode.LIGHT -> false
-                                ThemeMode.DARK -> true
-                                ThemeMode.SYSTEM -> systemDark
+                            isCheckingForUpdate = updateState.updateCheckStatus == UpdateCheckStatus.CHECKING,
+                            onCheckForUpdate = {
+                                val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+                                sessionViewModel.runUpdateCheck(manual = true, abi = abi)
                             }
+                        )
+
+                        if (showSplash) {
                             Splash(
                                 profile = currentProfile,
-                                isDark = isDark,
+                                isDark = appIsDark,
                                 locale = settings.locale,
                                 onDone = { showSplash = false }
                             )
@@ -396,9 +210,7 @@ class MainActivity : ComponentActivity() {
                                 ),
                                 onConfirm = {
                                     showNotificationPermissionDialog = false
-                                    lifecycleScope.launch {
-                                        settingsRepository.setNotificationPermissionPromptShown(true)
-                                    }
+                                    sessionViewModel.markNotificationPermissionPromptShown()
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                         notificationPermissionLauncher.launch(
                                             Manifest.permission.POST_NOTIFICATIONS
@@ -407,9 +219,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onDismiss = {
                                     showNotificationPermissionDialog = false
-                                    lifecycleScope.launch {
-                                        settingsRepository.setNotificationPermissionPromptShown(true)
-                                    }
+                                    sessionViewModel.markNotificationPermissionPromptShown()
                                 }
                             )
                         }
@@ -419,111 +229,79 @@ class MainActivity : ComponentActivity() {
                                 session = authSession,
                                 providers = authProviders,
                                 error = authError,
+                                handoffToken = settings.handoffToken,
+                                claimStatus = claimStatus,
                                 onLogin = { provider ->
-                                    AuthProviderLaunch
-                                        .buildLoginUrl(AuthProviderLaunch.DEFAULT_BASE_URL, provider.id)
-                                        ?.let { url ->
-                                            runCatching {
-                                                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                                            }
-                                        }
-                                },
-                                onLogout = {
-                                    lifecycleScope.launch {
-                                        runCatching { authApi.logout() }
-                                        authSessionRepository.clear()
-                                        authSessionRepository.clearError()
-                                    }
-                                },
-                                onRetry = {
-                                    authSessionRepository.clearError()
-                                    lifecycleScope.launch {
-                                        authProviders = runCatching { authApi.getConfig().availableProviders() }
-                                            .getOrDefault(emptyList())
-                                        if (authSession != null) {
-                                            runCatching { authApi.getMe().account }
-                                                .getOrNull()
-                                                ?.let { authSessionRepository.updateAccount(it) }
+                                    sessionViewModel.buildAuthLoginUrl(provider.id)?.let { url ->
+                                        runCatching {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                         }
                                     }
                                 },
-                                onDismiss = { showAuthDialog = false }
-                            )
-                        }
-
-                        LaunchedEffect(Unit) {
-                            kotlinx.coroutines.delay(5000)
-                            if (!BuildConfig.DEBUG) {
-                                runUpdateCheck(false)
-                            }
-                        }
-
-                        if (showUpdateDialog && updateInfo != null) {
-                            asia.ownbangdream.yunoseek.ui.components.UpdateDialog(
-                                latestVersion = updateInfo!!.latestVersion,
-                                changelog = updateInfo!!.changelog,
-                                forceUpdate = updateInfo!!.forceUpdate,
-                                releaseUrl = updateInfo!!.githubReleaseUrl,
-                                onDownload = {
-                                    showUpdateDialog = false
-                                    downloading = true
-                                    downloadAttempt += 1
-                                },
-                                onLater = {
-                                    updateInfo?.latestVersionCode?.let { versionCode ->
-                                        lifecycleScope.launch {
-                                            settingsRepository.setSkippedApkVersionCode(versionCode)
-                                        }
-                                    }
-                                    showUpdateDialog = false
-                                }
-                            )
-                        }
-
-                        if (showUpdateStatusDialog) {
-                            UpdateCheckStatusDialog(
-                                status = updateCheckStatus,
+                                onLogout = sessionViewModel::logout,
+                                onRetry = sessionViewModel::refreshAuthAndRetry,
+                                onClaimHandoff = sessionViewModel::claimHandoff,
                                 onDismiss = {
-                                    showUpdateStatusDialog = false
-                                    updateCheckStatus = UpdateCheckStatus.IDLE
-                                },
-                                onRetry = {
-                                    showUpdateStatusDialog = false
-                                    runUpdateCheck(true)
+                                    sessionViewModel.clearClaimStatus()
+                                    showAuthDialog = false
                                 }
                             )
                         }
 
-                        if (downloading) {
-                            asia.ownbangdream.yunoseek.ui.components.ApkDownloadOverlay(
-                                downloader = apkDownloader,
-                                onRetry = { downloadAttempt += 1 },
-                                onDismiss = { downloading = false }
+                        val updateInfo = updateState.updateInfo
+                        if (updateState.showUpdateDialog && updateInfo != null) {
+                            UpdateDialog(
+                                latestVersion = updateInfo.latestVersion,
+                                changelog = updateInfo.changelog,
+                                forceUpdate = updateInfo.forceUpdate,
+                                releaseUrl = updateInfo.githubReleaseUrl,
+                                onDownload = sessionViewModel::startApkDownload,
+                                onLater = sessionViewModel::skipUpdateDialog
                             )
-                            LaunchedEffect(downloading, downloadAttempt) {
-                                if (!downloading) return@LaunchedEffect
-                                val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+                        }
+
+                        if (updateState.showUpdateStatusDialog) {
+                            UpdateCheckStatusDialog(
+                                status = updateState.updateCheckStatus,
+                                onDismiss = sessionViewModel::dismissUpdateStatusDialog,
+                                onRetry = {
+                                    sessionViewModel.dismissUpdateStatusDialog()
+                                    val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+                                    sessionViewModel.runUpdateCheck(manual = true, abi = abi)
+                                }
+                            )
+                        }
+
+                        if (updateState.downloading) {
+                            val downloader = sessionViewModel.apkDownloader
+                            ApkDownloadOverlay(
+                                downloader = downloader,
+                                onRetry = sessionViewModel::retryApkDownload,
+                                onDismiss = sessionViewModel::dismissApkDownload
+                            )
+                            LaunchedEffect(updateState.downloading, updateState.downloadAttempt) {
+                                if (!updateState.downloading) return@LaunchedEffect
+                                val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
                                 val expectedVersionCode = updateInfo?.latestVersionCode
                                 if (expectedVersionCode == null) {
-                                    apkDownloader.reportError("Missing expected APK version")
+                                    downloader.reportError("Missing expected APK version")
                                     return@LaunchedEffect
                                 }
-                                apkDownloader.download(
-                                    url = apkUpdateRepository.downloadUrl(abi),
+                                downloader.download(
+                                    url = sessionViewModel.apkDownloadUrl(abi),
                                     expectedVersionCode = expectedVersionCode
                                 )
-                                if (apkDownloader.state.value.completed) {
+                                if (downloader.state.value.completed) {
                                     try {
-                                        val uri = apkDownloader.getApkUri()
-                                        val intent = createApkInstallIntent(uri)
+                                        val intent = createApkInstallIntent(downloader.getApkUri())
                                         if (intent.resolveActivity(packageManager) == null) {
-                                            apkDownloader.reportError("No APK installer is available")
+                                            downloader.reportError("No APK installer is available")
                                         } else {
                                             startActivity(intent)
-                                            downloading = false
+                                            sessionViewModel.dismissApkDownload()
                                         }
                                     } catch (error: Throwable) {
-                                        apkDownloader.reportError(
+                                        downloader.reportError(
                                             error.message ?: "Unable to open APK installer"
                                         )
                                     }
@@ -532,7 +310,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                } // key(themeMode)
             }
         }
     }
@@ -540,11 +317,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        extractIntentPayloads(intent)
+    }
+
+    private fun extractIntentPayloads(intent: Intent?) {
         notificationOpenRoute(intent)?.let { route ->
-            intent.removeExtra(ScheduleNotificationContract.EXTRA_OPEN_SCHEDULE)
             pendingNotificationRoute.value = route
+            intent?.removeExtra(ScheduleNotificationContract.EXTRA_OPEN_SCHEDULE)
         }
-        consumeAuthCallbackIntent(intent)
+        val data = intent?.data ?: return
+        intent.data = null
+        setIntent(intent)
+        sessionViewModel.handleAuthCallbackUri(data)
     }
 
     private fun hasNotificationPermission(): Boolean =
@@ -553,32 +337,4 @@ class MainActivity : ComponentActivity() {
                 this,
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-
-    private fun consumeAuthCallbackIntent(intent: Intent?) {
-        val data = intent?.data ?: return
-        // Clear the one-use ticket from the Activity intent before starting
-        // asynchronous work so recreation/onNewIntent cannot replay it.
-        intent.data = null
-        setIntent(intent)
-        val callback = parseAuthCallback(data) ?: return
-        if (!consumedAuthTickets.add(callback.ticket)) return
-
-        lifecycleScope.launch {
-            try {
-                val response = authApi.exchangeMobileTicket(callback.ticket)
-                val session: AuthSession = response.toAuthSession()
-                    ?: throw IllegalStateException("Authentication response is incomplete")
-                authSessionRepository.save(session)
-                authSessionRepository.clearError()
-                authSyncCoordinator.syncIfReady()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                // Keep the error in memory for the optional settings dialog and
-                // allow a newly issued ticket to be tried again.
-                consumedAuthTickets.remove(callback.ticket)
-                authSessionRepository.setError("登录失败，请返回设置后重试。")
-            }
-        }
-    }
 }

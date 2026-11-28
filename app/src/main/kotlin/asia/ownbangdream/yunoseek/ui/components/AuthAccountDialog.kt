@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -14,26 +16,31 @@ import androidx.compose.ui.unit.dp
 import asia.ownbangdream.yunoseek.data.auth.AuthSession
 import asia.ownbangdream.yunoseek.data.auth.providerDisplayLabel
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthProviderDto
+import asia.ownbangdream.yunoseek.i18n.t
 
 @Composable
 fun AuthAccountDialog(
     session: AuthSession?,
     providers: List<AuthProviderDto>,
     error: String?,
+    handoffToken: String? = null,
+    claimStatus: String? = null,
     onLogin: (AuthProviderDto) -> Unit,
     onLogout: () -> Unit,
     onRetry: () -> Unit,
+    onClaimHandoff: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val cleanToken = handoffToken?.trim().orEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("登录与同步") },
+        title = { Text(t("authDialogTitle")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (session == null) {
-                    Text("当前为匿名模式；登录后可在网页端与应用间同步账户会话。")
+                    Text(t("authGuestHint"))
                     if (providers.isEmpty()) {
-                        Text("当前没有可用的第三方登录方式。")
+                        Text(t("authNoProviders"))
                     } else {
                         providers.forEach { provider ->
                             Button(
@@ -45,26 +52,57 @@ fun AuthAccountDialog(
                         }
                     }
                 } else {
-                    Text(session.displayName.ifBlank { session.accountId })
                     Text(
-                        "已关联：${session.providerDisplayLabel()}",
+                        text = session.displayName.ifBlank { session.accountId },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        t("authLinkedProvider", mapOf("provider" to session.providerDisplayLabel())),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (cleanToken.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(
+                            text = t("claimHandoffTitle"),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        OutlinedButton(
+                            onClick = { onClaimHandoff(cleanToken) },
+                            enabled = claimStatus != "syncing",
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (claimStatus == "syncing") t("syncing") else t("claimHandoffButton")
+                            )
+                        }
+                        when {
+                            claimStatus == "success" -> Text(
+                                text = t("claimHandoffSuccess"),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            claimStatus?.startsWith("error:") == true -> Text(
+                                text = claimStatus.removePrefix("error:"),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                     Button(
                         onClick = onLogout,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("退出登录")
+                        Text(t("authLogout"))
                     }
                 }
                 if (!error.isNullOrBlank()) {
                     Text(error, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onRetry) { Text("重试") }
+                    TextButton(onClick = onRetry) { Text(t("retry")) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text(t("close")) }
         }
     )
 }

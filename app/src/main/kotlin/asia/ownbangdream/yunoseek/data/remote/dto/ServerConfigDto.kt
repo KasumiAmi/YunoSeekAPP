@@ -7,10 +7,26 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 服务器配置（GET /api/config）。
+ * 服务器配置（GET /api/config），对齐 server.js (2026-11-27)。
+ * 保留可选旧字段兼容历史测试。
  */
 @Serializable
 data class ServerConfigDto(
+    @SerialName("model") val model: String = "",
+    @SerialName("apiProtocol") val apiProtocol: String = "",
+    @SerialName("providerName") val providerName: String = "",
+    @SerialName("reasoningEffort") val reasoningEffort: String = "medium",
+    @SerialName("temperature") val temperature: Double? = null,
+    @SerialName("maxTokens") val maxTokens: Int? = null,
+    @SerialName("hasChatConfig") val hasChatConfig: Boolean = false,
+    @SerialName("hasSystemPrompt") val hasSystemPrompt: Boolean = false,
+    @SerialName("hasAnySearchApiKey") val hasAnySearchApiKey: Boolean = false,
+    @SerialName("hasVisionConfig") val hasVisionConfig: Boolean = false,
+    @SerialName("turnstileEnabled") val turnstileEnabled: Boolean = false,
+    @SerialName("handoffEnabled") val handoffEnabled: Boolean = true,
+    @SerialName("animeScheduleEnabled") val animeScheduleEnabled: Boolean = true,
+    @SerialName("worldArchiveEnabled") val worldArchiveEnabled: Boolean = false,
+    @SerialName("assetBaseUrl") val assetBaseUrl: String? = null,
     @SerialName("models") val models: List<ModelInfo> = emptyList(),
     @SerialName("apiKeys") val apiKeys: Map<String, String> = emptyMap(),
     @SerialName("captchaEnabled") val captchaEnabled: Boolean = false,
@@ -25,7 +41,7 @@ data class ModelInfo(
 )
 
 /**
- * 模型健康（GET /api/model-health）。
+ * 模型健康与全站共享额度（GET /api/model-health）。
  */
 @Serializable
 data class ModelHealthDto(
@@ -37,7 +53,26 @@ data class ModelHealthDto(
 @Serializable
 data class ChatQuotaDto(
     @SerialName("totalTokens") val totalTokens: Long? = null,
-    @SerialName("updatedAt") val updatedAt: Long? = null
+    @SerialName("totalCostCny") val totalCostCny: Double? = null,
+    @SerialName("hasLegacyEstimate") val hasLegacyEstimate: Boolean = false,
+    @SerialName("updatedAt") val updatedAt: Long? = null,
+    @SerialName("windows") val windows: BillingCreditsWindowsDto? = null
+)
+
+@Serializable
+data class BillingCreditsWindowsDto(
+    @SerialName("remainingPercent") val remainingPercent: Double? = null,
+    @SerialName("fiveHour") val fiveHour: BillingWindowDto? = null,
+    @SerialName("weekly") val weekly: BillingWindowDto? = null,
+    @SerialName("belowThreshold") val belowThreshold: Boolean = false,
+    @SerialName("fetchedAt") val fetchedAt: Long? = null
+)
+
+@Serializable
+data class BillingWindowDto(
+    @SerialName("remainingPercent") val remainingPercent: Double? = null,
+    @SerialName("exceeded") val exceeded: Boolean = false,
+    @SerialName("resetAt") val resetAt: Long? = null
 )
 
 @Serializable
@@ -47,11 +82,39 @@ data class ModelHealthItem(
 )
 
 /**
+ * 单轮消耗明细（event: yuno-usage）。
+ */
+@Serializable
+data class TurnUsageRatesDto(
+    @SerialName("cachedInput") val cachedInput: Double = 0.0,
+    @SerialName("uncachedInput") val uncachedInput: Double = 0.0,
+    @SerialName("output") val output: Double = 0.0
+)
+
+@Serializable
+data class TurnUsageBreakdownDto(
+    @SerialName("period") val period: String = "offpeak",
+    @SerialName("timestampMs") val timestampMs: Long = 0L,
+    @SerialName("contextWindow") val contextWindow: Long = 1_000_000L,
+    @SerialName("contextPercent") val contextPercent: Int = 0,
+    @SerialName("ratesCnyPerMillion") val ratesCnyPerMillion: TurnUsageRatesDto = TurnUsageRatesDto(),
+    @SerialName("cachedInputTokens") val cachedInputTokens: Long = 0L,
+    @SerialName("uncachedInputTokens") val uncachedInputTokens: Long = 0L,
+    @SerialName("outputTokens") val outputTokens: Long = 0L,
+    @SerialName("totalTokens") val totalTokens: Long = 0L,
+    @SerialName("cachedInputCostCny") val cachedInputCostCny: Double = 0.0,
+    @SerialName("uncachedInputCostCny") val uncachedInputCostCny: Double = 0.0,
+    @SerialName("outputCostCny") val outputCostCny: Double = 0.0,
+    @SerialName("totalCostCny") val totalCostCny: Double = 0.0
+)
+
+/**
  * 聊天请求（POST /api/chat）。
  */
 @Serializable
 data class ChatRequestDto(
     @SerialName("model") val model: String = "",
+    @SerialName("conversationId") val conversationId: String? = null,
     @SerialName("messages") val messages: List<ChatMessageDto>,
     @SerialName("stream") val stream: Boolean = true,
     @SerialName("temperature") val temperature: Double? = null,
@@ -87,9 +150,6 @@ data class ChatMessageDto(
     )
 }
 
-/**
- * 流式 delta（OpenAI 兼容）。
- */
 @Serializable
 data class ChatStreamDeltaDto(
     @SerialName("choices") val choices: List<DeltaChoice> = emptyList()
@@ -107,49 +167,32 @@ data class DeltaContent(
     @SerialName("reasoning_content") val reasoningContent: String? = null
 )
 
-/**
- * 摘要请求（POST /api/summarize）。
- */
 @Serializable
 data class SummarizeRequestDto(
     @SerialName("messages") val messages: List<ChatMessageDto>,
-    /**
-     * 保留旧客户端可选的模型字段；正式标题模型由服务端配置决定。
-     */
     @SerialName("model") val model: String? = null,
     @SerialName("locale") val locale: String? = null
 )
 
-/**
- * 摘要响应（POST /api/summarize）。
- */
 @Serializable
 data class SummarizeResponseDto(
     @SerialName("title") val title: String
 )
 
-/**
- * 番剧放送日程（GET /api/anime-schedule）。
- *
- * 与 main 分支 lib/api.ts 的 animeSchedule() 返回结构对齐：
- * - title / originalTitle：节目中文/原始标题
- * - premiereDate / premiereEpisodeCount：首播日期与连播话数，用于倒计时推算
- * - episodes：剧集列表
- * - sourceUrls：官方来源链接
- */
 @Serializable
 data class AnimeScheduleDto(
     @SerialName("title") val title: String? = null,
     @SerialName("originalTitle") val originalTitle: String? = null,
+    @SerialName("seriesStatus") val seriesStatus: String? = null,
     @SerialName("premiereDate") val premiereDate: String? = null,
     @SerialName("premiereEpisodeCount") val premiereEpisodeCount: Int? = null,
     @SerialName("episodes") val episodes: List<Episode> = emptyList(),
     @SerialName("sourceUrls") val sourceUrls: List<String> = emptyList()
-)
+) {
+    fun isFinished(): Boolean =
+        seriesStatus?.trim()?.equals("finished", ignoreCase = true) == true
+}
 
-/**
- * 单集信息。staff 服务端可能返回 string 或 object，用 JsonElement 兼容。
- */
 @Serializable
 data class Episode(
     @SerialName("number") val number: Int,
@@ -163,10 +206,6 @@ data class Episode(
     @SerialName("imageUrls") val imageUrls: List<String> = emptyList()
 )
 
-/**
- * APK 更新检查（GET /api/apk/version?current=&abi=）。
- * 对齐 main 分支 lib/update-check.ts 的服务端响应。
- */
 @Serializable
 data class ApkUpdateDto(
     @SerialName("latestVersion") val latestVersion: String? = null,
@@ -176,9 +215,6 @@ data class ApkUpdateDto(
     @SerialName("githubReleaseUrl") val githubReleaseUrl: String? = null
 )
 
-/**
- * 公告（GET /api/announcement）。
- */
 @Serializable
 data class AnnouncementDto(
     @SerialName("id") val id: String = "",

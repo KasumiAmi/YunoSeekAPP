@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
@@ -26,18 +28,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
 import asia.ownbangdream.yunoseek.i18n.t
-import asia.ownbangdream.yunoseek.ui.glass.glassCapsule
 import asia.ownbangdream.yunoseek.ui.screens.chat.AnnouncementUiState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import top.yukonga.miuix.kmp.blur.Backdrop
 
 private val htmlTagPattern = Regex("<[^>]*>")
 
@@ -72,10 +70,6 @@ fun AnnouncementBanner(
     onOpenDetails: () -> Unit,
     onCloseDetails: () -> Unit,
     onDismiss: () -> Unit,
-    backdrop: Backdrop,
-    agslEnabled: Boolean,
-    backdropEnabled: Boolean,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
     val item = state.announcement ?: return
@@ -83,38 +77,33 @@ fun AnnouncementBanner(
     val history = state.announcementsForDisplay()
 
     val title = announcementDisplayTitle(item, t("announcement"))
-    val shape = RoundedCornerShape(23.dp)
+    val shape = RoundedCornerShape(20.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
-            .heightIn(min = 40.dp)
-            .glassCapsule(
-                backdrop = backdrop,
-                agslEnabled = agslEnabled,
-                backdropEnabled = backdropEnabled,
-                shape = shape
-            )
+            .heightIn(min = 42.dp)
             .clickable(onClick = onOpenDetails),
         shape = shape,
-        color = Color.Transparent,
-        tonalElevation = 0.dp
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        tonalElevation = 1.dp
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Filled.Campaign,
                 contentDescription = t("announcement"),
-                tint = accentColor,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -122,8 +111,8 @@ fun AnnouncementBanner(
             if (state.unread) {
                 Surface(
                     modifier = Modifier.size(7.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = accentColor
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary
                 ) {}
                 Spacer(Modifier.width(6.dp))
             }
@@ -131,7 +120,7 @@ fun AnnouncementBanner(
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = t("close"),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
         }
@@ -185,7 +174,9 @@ fun AnnouncementBanner(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onCloseDetails) { Text(t("close")) }
+                TextButton(onClick = onCloseDetails) {
+                    Text(t("close"))
+                }
             }
         )
     }

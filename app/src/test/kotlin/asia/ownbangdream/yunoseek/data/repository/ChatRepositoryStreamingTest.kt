@@ -1,13 +1,12 @@
 package asia.ownbangdream.yunoseek.data.repository
 
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.local.YunoSeekDatabase
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -32,8 +31,7 @@ class ChatRepositoryStreamingTest {
         ).allowMainThreadQueries().build()
         val settings = SettingsRepository(ApplicationProvider.getApplicationContext(), "test-settings-repo")
         val api: YunoSeekApi = mock()
-        val sseClient: OkHttpClient = mock()
-        repo = ChatRepository(db, settings, api, sseClient)
+        repo = ChatRepository(db, settings, api)
     }
 
     @After
@@ -65,6 +63,29 @@ class ChatRepositoryStreamingTest {
         repo.setMessageSearchResults(mid, "[{}]")
         val msg = db.messageDao().getById(mid)!!
         assertThat(msg.searchResults).isEqualTo("[{}]")
+    }
+
+    @Test
+    fun `finalizeMessage persists final fields and clears streaming`() = runTest {
+        val cid = repo.createConversation("yuno")
+        val mid = repo.createMessage(cid, MessageRole.ASSISTANT, "")
+        repo.updateMessageStreaming(mid, true)
+
+        repo.finalizeMessage(
+            id = mid,
+            content = "Final answer",
+            reasoning = "Reasoning",
+            searchResults = "[{\"url\":\"x\"}]",
+            usageJson = "{\"totalTokens\":42}",
+            isStreaming = false
+        )
+
+        val msg = db.messageDao().getById(mid)!!
+        assertThat(msg.content).isEqualTo("Final answer")
+        assertThat(msg.reasoning).isEqualTo("Reasoning")
+        assertThat(msg.searchResults).isEqualTo("[{\"url\":\"x\"}]")
+        assertThat(msg.usageJson).isEqualTo("{\"totalTokens\":42}")
+        assertThat(msg.isStreaming).isFalse()
     }
 
     @Test

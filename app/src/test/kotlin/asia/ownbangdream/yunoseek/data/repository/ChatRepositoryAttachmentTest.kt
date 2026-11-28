@@ -11,7 +11,6 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -37,8 +36,7 @@ class ChatRepositoryAttachmentTest {
         repository = ChatRepository(
             database = database,
             settings = SettingsRepository(context, "attachment-test-settings"),
-            api = mock<YunoSeekApi>(),
-            sseClient = mock<OkHttpClient>()
+            api = mock<YunoSeekApi>()
         )
     }
 

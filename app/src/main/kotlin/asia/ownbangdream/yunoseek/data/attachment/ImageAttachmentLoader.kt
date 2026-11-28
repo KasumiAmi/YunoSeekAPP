@@ -15,10 +15,14 @@ import kotlinx.coroutines.withContext
 
 object ImageAttachmentLoader {
     const val MAX_ATTACHMENTS = 4
-    const val MAX_IMAGE_DIMENSION = 2048
-    const val MAX_ENCODED_BYTES = 10L * 1024L * 1024L
+    const val MAX_IMAGE_DIMENSION = 1600
+    const val MAX_ENCODED_BYTES = 2L * 1024L * 1024L
 
-    suspend fun fromUri(context: Context, uri: Uri): AttachmentDraft? = withContext(Dispatchers.IO) {
+    suspend fun fromUri(
+        context: Context,
+        uri: Uri,
+        fileStore: AttachmentFileStore? = AttachmentFileStore(context.applicationContext)
+    ): AttachmentDraft? = withContext(Dispatchers.IO) {
         try {
             val resolver = context.contentResolver
             val fileName = resolver.query(
@@ -44,7 +48,7 @@ object ImageAttachmentLoader {
                 BitmapFactory.decodeStream(input, null, decodeOptions)
             } ?: return@withContext null
             try {
-                fromBitmap(bitmap, fileName)
+                fromBitmapToStore(bitmap, fileName, fileStore)
             } finally {
                 bitmap.recycle()
             }
@@ -55,9 +59,41 @@ object ImageAttachmentLoader {
         }
     }
 
+    suspend fun fromBitmapToStore(
+        bitmap: Bitmap,
+        fileName: String = "camera.jpg",
+        fileStore: AttachmentFileStore? = null
+    ): AttachmentDraft? {
+        if (bitmap.width <= 0 || bitmap.height <= 0) return null
+        val bytes = encodeScaledJpeg(bitmap) ?: return null
+        val id = UUID.randomUUID().toString()
+        val localPath = fileStore?.saveBytes(id, bytes, "image/jpeg")
+        return AttachmentDraft(
+            id = id,
+            type = AttachmentType.IMAGE,
+            base64String = if (localPath == null) Base64.encodeToString(bytes, Base64.NO_WRAP) else "",
+            fileName = fileName,
+            mimeType = "image/jpeg",
+            sizeBytes = bytes.size.toLong(),
+            localPath = localPath
+        )
+    }
+
     fun fromBitmap(bitmap: Bitmap, fileName: String = "camera.jpg"): AttachmentDraft? {
         if (bitmap.width <= 0 || bitmap.height <= 0) return null
+        val bytes = encodeScaledJpeg(bitmap) ?: return null
+        return AttachmentDraft(
+            id = UUID.randomUUID().toString(),
+            type = AttachmentType.IMAGE,
+            base64String = Base64.encodeToString(bytes, Base64.NO_WRAP),
+            fileName = fileName,
+            mimeType = "image/jpeg",
+            sizeBytes = bytes.size.toLong(),
+            localPath = null
+        )
+    }
 
+    private fun encodeScaledJpeg(bitmap: Bitmap): ByteArray? {
         val longestEdge = maxOf(bitmap.width, bitmap.height)
         val scaled = if (longestEdge > MAX_IMAGE_DIMENSION) {
             val scale = MAX_IMAGE_DIMENSION.toFloat() / longestEdge.toFloat()
@@ -70,17 +106,8 @@ object ImageAttachmentLoader {
         } else {
             bitmap
         }
-
         return try {
-            val bytes = compressToLimit(scaled) ?: return null
-            AttachmentDraft(
-                id = UUID.randomUUID().toString(),
-                type = AttachmentType.IMAGE,
-                base64String = Base64.encodeToString(bytes, Base64.NO_WRAP),
-                fileName = fileName,
-                mimeType = "image/jpeg",
-                sizeBytes = bytes.size.toLong()
-            )
+            compressToLimit(scaled)
         } finally {
             if (scaled !== bitmap) scaled.recycle()
         }

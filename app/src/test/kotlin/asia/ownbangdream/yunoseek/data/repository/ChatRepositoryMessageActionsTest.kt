@@ -14,7 +14,6 @@ import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
 import asia.ownbangdream.yunoseek.data.remote.api.YunoSeekApi
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -40,8 +39,7 @@ class ChatRepositoryMessageActionsTest {
         repository = ChatRepository(
             database = database,
             settings = SettingsRepository(context, "message-actions-${System.nanoTime()}"),
-            api = mock<YunoSeekApi>(),
-            sseClient = mock<OkHttpClient>()
+            api = mock<YunoSeekApi>()
         )
     }
 

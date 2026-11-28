@@ -80,12 +80,10 @@ fun Splash(
     val bio = profileBio(profile, locale)
     val displayName = profileDisplayName(profile, locale)
 
-    // 背景渐变：light [page, #dde0e5, page] / dark [#1d1f24, #2a2d35, #1d1f24]
-    val backgroundBrush = remember(isDark) {
-        val top = if (isDark) Color(0xFF1D1F24) else Color(0xFFF5F6F8)
-        val mid = if (isDark) Color(0xFF2A2D35) else Color(0xFFDDE0E5)
-        val bottom = if (isDark) Color(0xFF1D1F24) else Color(0xFFF5F6F8)
-        Brush.verticalGradient(listOf(top, mid, bottom))
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val midSurfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val backgroundBrush = remember(surfaceColor, midSurfaceColor) {
+        Brush.verticalGradient(listOf(surfaceColor, midSurfaceColor, surfaceColor))
     }
 
     LaunchedEffect(Unit) {

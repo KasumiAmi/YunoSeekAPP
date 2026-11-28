@@ -6,13 +6,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
-import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import asia.ownbangdream.yunoseek.data.local.entity.MessageVersionEntity
+import asia.ownbangdream.yunoseek.data.local.entity.MessageWithAttachments
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Message DAO（spec 5.2）。
- */
 @Dao
 interface MessageDao {
 
@@ -74,6 +71,29 @@ interface MessageDao {
 
     @Query("UPDATE messages SET search_results = :json WHERE id = :id")
     suspend fun updateSearchResults(id: String, json: String)
+
+    @Query("UPDATE messages SET usage_json = :usageJson WHERE id = :id")
+    suspend fun updateUsageJson(id: String, usageJson: String?)
+
+    @Query(
+        """
+        UPDATE messages
+        SET content = :content,
+            reasoning = :reasoning,
+            search_results = :searchResults,
+            usage_json = :usageJson,
+            is_streaming = :isStreaming
+        WHERE id = :id
+        """
+    )
+    suspend fun finalizeMessage(
+        id: String,
+        content: String,
+        reasoning: String?,
+        searchResults: String?,
+        usageJson: String?,
+        isStreaming: Boolean
+    )
 
     @Query(
         """

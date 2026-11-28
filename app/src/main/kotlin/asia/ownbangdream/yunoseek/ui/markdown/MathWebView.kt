@@ -3,35 +3,220 @@ package asia.ownbangdream.yunoseek.ui.markdown
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.util.ArrayDeque
 import kotlin.math.roundToInt
 
 private const val ASSET_BASE_URL = "file:///android_asset/"
+private const val MAX_POOLED_WEBVIEWS = 8
 
-@SuppressLint("SetJavaScriptEnabled")
+internal data class MathRenderPayload(
+    val signature: String,
+    val bodyHtml: String,
+    val formulasJson: String,
+    val textColorCss: String,
+    val linkColorCss: String,
+    val codeBgCss: String,
+    val fontSizePx: Float,
+    val lineHeightPx: Float
+)
+
+/**
+ * Bounded pool of pre-warmed software KaTeX WebViews to avoid per-bubble WebView initialization
+ * overhead and leaks when scrolling long math-heavy conversations.
+ */
+object MathWebViewPool {
+    private val pool = ArrayDeque<PooledMathWebView>()
+
+    @Synchronized
+    internal fun acquire(context: Context): PooledMathWebView {
+        val reused = if (pool.isNotEmpty()) pool.removeFirst() else null
+        return reused ?: createWebView(context.applicationContext)
+    }
+
+    @Synchronized
+    internal fun release(view: PooledMathWebView) {
+        view.onLinkClick = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.clearRender()
+        if (pool.size < MAX_POOLED_WEBVIEWS) {
+            pool.addLast(view)
+        } else {
+            view.destroy()
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        while (pool.isNotEmpty()) {
+            pool.removeFirst().destroy()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebView(appContext: Context): PooledMathWebView =
+        PooledMathWebView(appContext)
+}
+
+internal class MathHeightBridge(
+    private val onHeightPx: (Int) -> Unit
+) {
+    @JavascriptInterface
+    fun reportHeight(cssHeightPx: Double) {
+        if (cssHeightPx > 0.0) {
+            onHeightPx(cssHeightPx.roundToInt())
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+internal class PooledMathWebView(context: Context) : WebView(context) {
+    var onLinkClick: ((String) -> Unit)? = null
+    var shellLoaded: Boolean = false
+    var pendingPayload: MathRenderPayload? = null
+    var renderedSignature: String? = null
+    private var reportedCssHeightPx: Int = 0
+
+    init {
+        settings.javaScriptEnabled = true
+        settings.allowFileAccess = true
+        settings.loadWithOverviewMode = false
+        settings.useWideViewPort = false
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        isVerticalScrollBarEnabled = false
+        isHorizontalScrollBarEnabled = false
+        addJavascriptInterface(
+            MathHeightBridge { height ->
+                post {
+                    if (reportedCssHeightPx != height) {
+                        reportedCssHeightPx = height
+                        requestLayout()
+                        invalidate()
+                        postInvalidateOnAnimation()
+                    }
+                }
+            },
+            "YunoMathBridge"
+        )
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                if (request.isForMainFrame) {
+                    onLinkClick?.invoke(request.url.toString())
+                    return onLinkClick != null
+                }
+                return false
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                shellLoaded = true
+                pendingPayload?.let { applyPayload(it) }
+            }
+        }
+        loadDataWithBaseURL(
+            ASSET_BASE_URL,
+            buildKaTeXShellHtml(),
+            "text/html",
+            "UTF-8",
+            null
+        )
+    }
+
+    fun render(payload: MathRenderPayload) {
+        if (renderedSignature == payload.signature) return
+        pendingPayload = payload
+        if (shellLoaded) {
+            applyPayload(payload)
+        }
+    }
+
+    fun clearRender() {
+        pendingPayload = null
+        renderedSignature = null
+        reportedCssHeightPx = 0
+        if (shellLoaded) {
+            evaluateJavascript("if (window.clearYunoMath) window.clearYunoMath();", null)
+        }
+    }
+
+    private fun applyPayload(payload: MathRenderPayload) {
+        renderedSignature = payload.signature
+        val script = "window.renderYunoMath && window.renderYunoMath(" +
+            "${jsString(payload.bodyHtml)}, " +
+            "${payload.formulasJson}, " +
+            "${jsString(payload.textColorCss)}, " +
+            "${jsString(payload.linkColorCss)}, " +
+            "${jsString(payload.codeBgCss)}, " +
+            "${payload.fontSizePx}, " +
+            "${payload.lineHeightPx});"
+        evaluateJavascript(script, null)
+        post {
+            requestLayout()
+            invalidate()
+            postInvalidateOnAnimation()
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val density = resources.displayMetrics.density
+        val bridgePx = (reportedCssHeightPx * density).roundToInt()
+        val fallbackPx = (contentHeight * density).roundToInt()
+        val desiredContentPx = maxOf(bridgePx, fallbackPx)
+        if (desiredContentPx > 0) {
+            val desiredHeight = desiredContentPx + paddingTop + paddingBottom
+            setMeasuredDimension(
+                measuredWidth,
+                View.resolveSize(desiredHeight, heightMeasureSpec)
+            )
+        }
+    }
+}
+
 @Composable
 fun MathWebView(
     latex: String,
     inline: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val html = remember(latex, inline) {
-        buildMathHtml(latex, inline)
+    val style = rememberMarkdownStyle()
+    val payload = remember(latex, inline, style) {
+        val body = if (inline) {
+            "<span id=\"math\"></span>"
+        } else {
+            "<div id=\"math\" class=\"math-block\"></div>"
+        }
+        val formulas = "[${"[${jsString("math")}, ${jsString(latex)}, false]"}]"
+        MathRenderPayload(
+            signature = "block:$inline:$latex:${style.textColor.value}",
+            bodyHtml = body,
+            formulasJson = formulas,
+            textColorCss = style.textColor.toCssRgba(),
+            linkColorCss = style.linkColor.toCssRgba(),
+            codeBgCss = style.codeBackground.toCssRgba(),
+            fontSizePx = style.fontSize.value,
+            lineHeightPx = style.lineHeight.value
+        )
     }
-    KaTeXWebView(html = html, modifier = modifier)
+    PooledKaTeXHost(payload = payload, modifier = modifier)
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun InlineMathWebView(
     inlines: List<MdInline>,
@@ -39,109 +224,62 @@ internal fun InlineMathWebView(
     modifier: Modifier = Modifier,
     bold: Boolean = false
 ) {
-    val html = remember(inlines, style, bold) {
-        buildInlineMathHtml(inlines, style, bold)
+    val payload = remember(inlines, style, bold) {
+        val formulas = mutableListOf<MathRenderSpec>()
+        val inlineBody = buildString {
+            inlines.forEach { appendInlineHtml(it, formulas, this) }
+        }
+        val body = if (bold) "<strong>$inlineBody</strong>" else inlineBody
+        val formulasJson = formulas.joinToString(prefix = "[", postfix = "]") { formula ->
+            "[${jsString(formula.id)}, ${jsString(formula.latex)}, ${formula.displayMode}]"
+        }
+        MathRenderPayload(
+            signature = "inline:$bold:$body:$formulasJson:${style.textColor.value}:${style.fontSize.value}",
+            bodyHtml = body,
+            formulasJson = formulasJson,
+            textColorCss = style.textColor.toCssRgba(),
+            linkColorCss = style.linkColor.toCssRgba(),
+            codeBgCss = style.codeBackground.toCssRgba(),
+            fontSizePx = style.fontSize.value,
+            lineHeightPx = style.lineHeight.value
+        )
     }
     val uriHandler = LocalUriHandler.current
-    KaTeXWebView(
-        html = html,
+    PooledKaTeXHost(
+        payload = payload,
         modifier = modifier,
         onLinkClick = uriHandler::openUri
     )
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun KaTeXWebView(
-    html: String,
+private fun PooledKaTeXHost(
+    payload: MathRenderPayload,
     modifier: Modifier,
     onLinkClick: ((String) -> Unit)? = null
 ) {
-    AndroidView(
-        modifier = modifier.heightIn(min = 24.dp),
-        factory = { context ->
-            LocalMathWebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.allowFileAccess = true
-                settings.loadWithOverviewMode = false
-                settings.useWideViewPort = false
-                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                isVerticalScrollBarEnabled = false
-                isHorizontalScrollBarEnabled = false
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest
-                    ): Boolean {
-                        if (request.isForMainFrame) {
-                            onLinkClick?.invoke(request.url.toString())
-                            return onLinkClick != null
-                        }
-                        return false
-                    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val webView = remember(context) { MathWebViewPool.acquire(context) }
 
-                    override fun onPageFinished(view: WebView, url: String) {
-                        view.post {
-                            // Software-layer WebView may finish laying out KaTeX without
-                            // invalidating the Android view. Request both passes so the
-                            // rendered glyphs are composited into the message bubble.
-                            view.requestLayout()
-                            view.invalidate()
-                            view.postInvalidateOnAnimation()
-                            view.postDelayed({
-                                if (!view.isAttachedToWindow) return@postDelayed
-
-                                // A transparent WebView can still keep the software
-                                // compositor's first frame stale on Android 16. This
-                                // harmless style/layout pass wakes that compositor.
-                                view.evaluateJavascript(
-                                    "document.body.style.backgroundColor = 'rgba(255,255,255,0.01)'; document.body.offsetHeight;",
-                                    null
-                                )
-                                view.invalidate()
-                                view.postInvalidateOnAnimation()
-                            }, 250L)
-                        }
-                    }
-                }
-                loadMathHtml(html)
-            }
-        },
-        update = { webView ->
-            // AndroidView.update runs for unrelated Compose recompositions. Reloading a
-            // WebView on every pass can race Chromium's IO thread and crash on Android 16.
-            if (webView.tag != html) {
-                webView.loadMathHtml(html)
-            }
-        }
-    )
-}
-
-private fun WebView.loadMathHtml(html: String) {
-    tag = html
-    loadDataWithBaseURL(
-        ASSET_BASE_URL,
-        html,
-        "text/html",
-        "UTF-8",
-        null
-    )
-}
-
-private class LocalMathWebView(context: Context) : WebView(context) {
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-
-        val contentHeightPx = (contentHeight * scale).roundToInt()
-        if (contentHeightPx > 0) {
-            val desiredHeight = contentHeightPx + paddingTop + paddingBottom
-            setMeasuredDimension(
-                measuredWidth,
-                View.resolveSize(desiredHeight, heightMeasureSpec)
-            )
+    DisposableEffect(webView) {
+        onDispose {
+            MathWebViewPool.release(webView)
         }
     }
+
+    AndroidView(
+        modifier = modifier.heightIn(min = 24.dp),
+        factory = {
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.onLinkClick = onLinkClick
+            webView.render(payload)
+            webView
+        },
+        update = { view ->
+            view.onLinkClick = onLinkClick
+            view.render(payload)
+        }
+    )
 }
 
 private data class MathRenderSpec(
@@ -158,9 +296,6 @@ internal fun buildMathHtml(latex: String, inline: Boolean): String {
     }
     return buildKaTeXDocument(
         body = container,
-        // Android 16's software WebView can rasterize KaTeX's display-mode
-        // wrapper as a one-pixel mark. Keep the block layout in CSS while
-        // rendering the stable inline KaTeX glyphs inside that block.
         formulas = listOf(MathRenderSpec("math", latex, displayMode = false)),
         inline = inline
     )
@@ -184,6 +319,85 @@ internal fun buildInlineMathHtml(
     )
 }
 
+internal fun buildKaTeXShellHtml(): String = """
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="stylesheet" href="file:///android_asset/katex/katex.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            background: transparent;
+            width: 100%;
+            max-width: 100%;
+            overflow: hidden;
+        }
+        body {
+            display: block;
+            font-family: sans-serif;
+            overflow-wrap: anywhere;
+            padding: 2px 0;
+        }
+        a { text-decoration: underline; }
+        code { font-family: monospace; padding: 0 2px; }
+        .katex { font-size: 1em !important; }
+        .math-block {
+            display: block;
+            width: 100%;
+            text-align: center;
+            padding: 4px 0;
+        }
+        .katex-display { margin: 0 !important; padding: 4px 0 !important; }
+    </style>
+</head>
+<body>
+<div id="yuno-math-root"></div>
+<script src="file:///android_asset/katex/katex.min.js"></script>
+<script>
+    window.clearYunoMath = function() {
+        var root = document.getElementById('yuno-math-root');
+        if (root) root.innerHTML = '';
+    };
+    window.renderYunoMath = function(bodyHtml, formulas, textColor, linkColor, codeBg, fontSizePx, lineHeightPx) {
+        var root = document.getElementById('yuno-math-root');
+        if (!root) return;
+        document.body.style.color = textColor;
+        document.body.style.fontSize = fontSizePx + 'px';
+        document.body.style.lineHeight = lineHeightPx + 'px';
+        root.innerHTML = bodyHtml;
+        var links = root.querySelectorAll('a');
+        for (var i = 0; i < links.length; i++) links[i].style.color = linkColor;
+        var codes = root.querySelectorAll('code');
+        for (var j = 0; j < codes.length; j++) codes[j].style.background = codeBg;
+        if (Array.isArray(formulas)) {
+            formulas.forEach(function(formula) {
+                var element = document.getElementById(formula[0]);
+                if (!element) return;
+                try {
+                    katex.render(formula[1], element, {
+                        displayMode: Boolean(formula[2]),
+                        throwOnError: false,
+                        output: 'html',
+                        strict: false
+                    });
+                } catch (e) {
+                    element.textContent = formula[1];
+                }
+            });
+        }
+        document.body.style.backgroundColor = 'rgba(255,255,255,0.01)';
+        var h = Math.max(document.body.scrollHeight, root.getBoundingClientRect().height);
+        if (window.YunoMathBridge && h > 0) {
+            window.YunoMathBridge.reportHeight(h);
+        }
+    };
+</script>
+</body>
+</html>
+""".trimIndent()
+
 private fun buildKaTeXDocument(
     body: String,
     formulas: List<MathRenderSpec>,
@@ -193,8 +407,6 @@ private fun buildKaTeXDocument(
     val formulaScript = formulas.joinToString(",\n") { formula ->
         "[${jsString(formula.id)}, ${jsString(formula.latex)}, ${formula.displayMode}]"
     }
-    // WebView measurement is unreliable for an auto-sized inline-block body on Android.
-    // A full-width block gives both display math and mixed inline content a stable layout box.
     val bodyDisplay = "block"
     val width = "100%"
 

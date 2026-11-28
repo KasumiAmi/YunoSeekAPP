@@ -4,6 +4,7 @@ import android.net.Uri
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthExchangeResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthConfigDto
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthProviderDto
+import asia.ownbangdream.yunoseek.data.remote.ServiceEndpoint
 import kotlinx.serialization.Serializable
 
 /**
@@ -65,7 +66,7 @@ fun AuthExchangeResponseDto.toAuthSession(): AuthSession? {
 
 object AuthProviderLaunch {
     const val CALLBACK_URI = "yunoseek://auth/callback"
-    const val DEFAULT_BASE_URL = "https://yunoseek.ownbangdream.asia/"
+    const val DEFAULT_BASE_URL = ServiceEndpoint.BASE_URL_WITH_SLASH
     private const val START_CLIENT = "android"
     private val allowed = setOf("github", "microsoft", "qq")
 

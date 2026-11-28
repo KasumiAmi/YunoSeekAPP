@@ -14,10 +14,10 @@ import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageVersionDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPullRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.HandoffSyncResponseDto
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -37,7 +37,8 @@ class ChatRepositoryHandoffVersionTest {
 
     private lateinit var database: YunoSeekDatabase
     private lateinit var api: YunoSeekApi
-    private lateinit var repository: ChatRepository
+    private lateinit var chatRepository: ChatRepository
+    private lateinit var syncRepository: SyncRepository
 
     @Before
     fun setUp() {
@@ -45,13 +46,10 @@ class ChatRepositoryHandoffVersionTest {
         database = Room.inMemoryDatabaseBuilder(context, YunoSeekDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        val settings = SettingsRepository(context, "handoff-version-${System.nanoTime()}")
         api = mock()
-        repository = ChatRepository(
-            database = database,
-            settings = SettingsRepository(context, "handoff-version-${System.nanoTime()}"),
-            api = api,
-            sseClient = mock<OkHttpClient>()
-        )
+        chatRepository = ChatRepository(database = database, settings = settings, api = api)
+        syncRepository = SyncRepository(database = database, settings = settings, api = api)
     }
 
     @After
@@ -62,7 +60,7 @@ class ChatRepositoryHandoffVersionTest {
     @Test
     fun `push handoff includes persisted assistant versions`() = runTest {
         whenever(api.pushHandoff(any())).thenReturn(HandoffSyncResponseDto())
-        val conversationId = repository.createConversation("yuno")
+        val conversationId = chatRepository.createConversation("yuno")
         val assistant = MessageEntity(
             id = "assistant-push",
             conversationId = conversationId,
@@ -87,9 +85,9 @@ class ChatRepositoryHandoffVersionTest {
             )
         )
 
-        repository.pushHandoff("push-token")
+        syncRepository.pushHandoff("push-token")
 
-        val request = argumentCaptor<asia.ownbangdream.yunoseek.data.remote.dto.HandoffPushRequestDto>()
+        val request = argumentCaptor<HandoffPushRequestDto>()
         verify(api).pushHandoff(request.capture())
         val message = request.firstValue.snapshot.conversations.single().messages.single()
         assertThat(message.currentVersion).isEqualTo(1)
@@ -140,7 +138,7 @@ class ChatRepositoryHandoffVersionTest {
             )
         )
 
-        repository.pullHandoff("pull-token")
+        syncRepository.pullHandoff("pull-token")
 
         assertThat(database.messageDao().getById("assistant-pull")?.currentVersion).isEqualTo(1)
         assertThat(database.messageDao().getVersion("assistant-pull", 0)?.content).isEqualTo("old")

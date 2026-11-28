@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +41,7 @@ fun NotificationPermissionDialog(
                         .clip(CircleShape)
                 )
                 Spacer(Modifier.width(12.dp))
-                Text(copy.title, color = Color(profile.themeReadable))
+                Text(copy.title, color = MaterialTheme.colorScheme.primary)
             }
         },
         text = { Text(copy.message) },

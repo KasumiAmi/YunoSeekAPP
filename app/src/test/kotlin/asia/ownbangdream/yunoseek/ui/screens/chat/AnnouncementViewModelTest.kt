@@ -3,13 +3,13 @@ package asia.ownbangdream.yunoseek.ui.screens.chat
 import asia.ownbangdream.yunoseek.data.datastore.Settings
 import asia.ownbangdream.yunoseek.data.datastore.SettingsRepository
 import asia.ownbangdream.yunoseek.data.remote.dto.AnnouncementDto
-import asia.ownbangdream.yunoseek.data.repository.ChatRepository
+import asia.ownbangdream.yunoseek.data.repository.AnnouncementRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.assertj.core.api.Assertions.assertThat
@@ -25,7 +25,7 @@ import org.mockito.kotlin.whenever
 class AnnouncementViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val repository: ChatRepository = mock()
+    private val repository: AnnouncementRepository = mock()
     private val settingsRepository: SettingsRepository = mock()
     private lateinit var settingsFlow: MutableStateFlow<Settings>
 

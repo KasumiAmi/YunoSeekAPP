@@ -2,6 +2,8 @@ package asia.ownbangdream.yunoseek.data.remote.api
 
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthConfigDto
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthExchangeResponseDto
+import asia.ownbangdream.yunoseek.data.remote.dto.AuthHandoffClaimRequestDto
+import asia.ownbangdream.yunoseek.data.remote.dto.AuthHandoffClaimResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthMeResponseDto
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthSnapshotRequestDto
 import asia.ownbangdream.yunoseek.data.remote.dto.AuthSnapshotResponseDto
@@ -26,6 +28,9 @@ interface AuthApi {
 
     @POST("api/auth/account/snapshot")
     suspend fun syncAccountSnapshot(@Body request: AuthSnapshotRequestDto): AuthSnapshotResponseDto
+
+    @POST("api/auth/handoff/claim")
+    suspend fun claimHandoff(@Body request: AuthHandoffClaimRequestDto): AuthHandoffClaimResponseDto
 
     @POST("api/auth/mobile/exchange")
     suspend fun exchangeMobileTicket(@Body request: AuthTicketRequestDto): AuthExchangeResponseDto

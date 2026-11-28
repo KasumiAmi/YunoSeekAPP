@@ -7,10 +7,6 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.Instant
 
-/**
- * messages 表 Entity（spec 5.1）。
- * 外键 → conversations.id，ON DELETE CASCADE。
- */
 @Entity(
     tableName = "messages",
     foreignKeys = [
@@ -40,5 +36,7 @@ data class MessageEntity(
     @ColumnInfo(name = "current_version", defaultValue = "0")
     val currentVersion: Int = 0,
     @ColumnInfo(name = "version_count", defaultValue = "1")
-    val versionCount: Int = 1
+    val versionCount: Int = 1,
+    @ColumnInfo(name = "usage_json")
+    val usageJson: String? = null
 )

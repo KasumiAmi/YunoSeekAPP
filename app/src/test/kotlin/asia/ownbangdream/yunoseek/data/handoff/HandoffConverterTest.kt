@@ -1,4 +1,3 @@
-// app/src/test/kotlin/asia/ownbangdream/yunoseek/data/handoff/HandoffConverterTest.kt
 package asia.ownbangdream.yunoseek.data.handoff
 
 import asia.ownbangdream.yunoseek.data.local.entity.AttachmentEntity
@@ -6,7 +5,12 @@ import asia.ownbangdream.yunoseek.data.local.entity.AttachmentType
 import asia.ownbangdream.yunoseek.data.local.entity.ConversationEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageEntity
 import asia.ownbangdream.yunoseek.data.local.entity.MessageRole
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffAttachmentDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffConversationDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffMessageDto
+import asia.ownbangdream.yunoseek.data.remote.dto.HandoffPayloadDto
 import java.time.Instant
+import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -60,7 +64,7 @@ class HandoffConverterTest {
     )
 
     @Test
-    fun `round-trip with full data preserves all fields`() {
+    fun `round-trip with full data preserves all fields`() = runTest {
         val conversations = listOf(conv(id = "c1"), conv(id = "c2", updatedAt = 3000L))
         val messages = mapOf(
             "c1" to listOf(msg(id = "m1", conversationId = "c1")),
@@ -84,13 +88,13 @@ class HandoffConverterTest {
     }
 
     @Test
-    fun `toPayload with empty conversations produces empty payload`() {
+    fun `toPayload with empty conversations produces empty payload`() = runTest {
         val payload = converter.toPayload(emptyList(), emptyMap(), emptyMap())
         assertThat(payload.conversations).isEmpty()
     }
 
     @Test
-    fun `conversation with no messages round-trips`() {
+    fun `conversation with no messages round-trips`() = runTest {
         val conversations = listOf(conv(id = "c1"))
         val payload = converter.toPayload(conversations, emptyMap(), emptyMap())
         val (outConvs, outMsgs, outAtts) = converter.toEntities(payload)
@@ -101,18 +105,18 @@ class HandoffConverterTest {
     }
 
     @Test
-    fun `message with no attachments round-trips`() {
+    fun `message with no attachments round-trips`() = runTest {
         val conversations = listOf(conv(id = "c1"))
         val messages = mapOf("c1" to listOf(msg(id = "m1", conversationId = "c1")))
         val payload = converter.toPayload(conversations, messages, emptyMap())
-        val (outConvs, outMsgs, outAtts) = converter.toEntities(payload)
+        val (_, outMsgs, outAtts) = converter.toEntities(payload)
 
         assertThat(outMsgs).hasSize(1)
         assertThat(outAtts).isEmpty()
     }
 
     @Test
-    fun `multiple conversations with multiple messages round-trip`() {
+    fun `multiple conversations with multiple messages round-trip`() = runTest {
         val conversations = listOf(
             conv(id = "c1", updatedAt = 1000L),
             conv(id = "c2", updatedAt = 2000L),
@@ -142,20 +146,20 @@ class HandoffConverterTest {
     }
 
     @Test
-    fun `payload serializes to JSON and back`() {
+    fun `payload serializes to JSON and back`() = runTest {
         val conversations = listOf(conv(id = "c1"))
         val messages = mapOf("c1" to listOf(msg(id = "m1", conversationId = "c1")))
         val attachments = mapOf("m1" to listOf(att(id = "a1", messageId = "m1")))
 
         val payload = converter.toPayload(conversations, messages, attachments)
-        val json = HandoffPayload.json.encodeToString(HandoffPayload.serializer(), payload)
-        val decoded = HandoffPayload.json.decodeFromString(HandoffPayload.serializer(), json)
+        val json = HandoffPayloadDto.json.encodeToString(HandoffPayloadDto.serializer(), payload)
+        val decoded = HandoffPayloadDto.json.decodeFromString(HandoffPayloadDto.serializer(), json)
 
         assertThat(decoded).isEqualTo(payload)
     }
 
     @Test
-    fun `archived conversation preserves archivedAt`() {
+    fun `archived conversation preserves archivedAt`() = runTest {
         val archived = conv(id = "c1").copy(archivedAt = Instant.ofEpochMilli(9000L))
         val payload = converter.toPayload(listOf(archived), emptyMap(), emptyMap())
         val (outConvs, _, _) = converter.toEntities(payload)
@@ -164,10 +168,10 @@ class HandoffConverterTest {
     }
 
     @Test
-    fun `web-shaped payload with lowercase roles and preview image is importable`() {
-        val payload = HandoffPayload(
+    fun `web-shaped payload with lowercase roles and preview image is importable`() = runTest {
+        val payload = HandoffPayloadDto(
             conversations = listOf(
-                HandoffConversation(
+                HandoffConversationDto(
                     id = "web-conversation",
                     title = "Web",
                     profileKey = "yuno",
@@ -178,7 +182,7 @@ class HandoffConverterTest {
                     lastMessagePreview = "hello",
                     tokenCount = 3L,
                     messages = listOf(
-                        HandoffMessage(
+                        HandoffMessageDto(
                             id = "web-message",
                             role = "user",
                             content = "hello",
@@ -187,7 +191,7 @@ class HandoffConverterTest {
                             isStreaming = false,
                             searchResults = null,
                             attachments = listOf(
-                                HandoffAttachment(
+                                HandoffAttachmentDto(
                                     id = "",
                                     type = "image/png",
                                     base64String = "",
